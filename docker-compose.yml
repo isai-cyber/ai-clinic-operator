@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: drmedical
+      POSTGRES_PASSWORD: a8584df818005ddd3fa567f8ed5269aa
+      POSTGRES_DB: drmedicalsoft
+    ports:
+      - "5434:5432"
+    volumes:
+      - drmedical_pgdata:/var/lib/postgresql/data
+
+volumes:
+  drmedical_pgdata:
