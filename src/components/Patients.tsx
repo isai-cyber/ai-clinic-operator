@@ -17,7 +17,7 @@ export function Patients() {
   const [showNewAppointment, setShowNewAppointment] = useState(false);
   const [showQuickPrescription, setShowQuickPrescription] = useState(false);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
-  const [showEditPatient, setShowEditPatient] = useState(false);
+  const [, setShowEditPatient] = useState(false);
 
   useEffect(() => {
     if (user) loadPatients();
@@ -56,16 +56,16 @@ export function Patients() {
           >
             ← Volver
           </button>
-          <h2 className="text-2xl font-bold text-slate-800">Ficha de Paciente</h2>
+          <h2 className="text-2xl font-medium text-slate-900">Ficha de Paciente</h2>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+          <div className="card p-6">
             <div className="text-center mb-6">
-              <div className="w-24 h-24 bg-gradient-to-br from-blue-400 to-green-400 rounded-full flex items-center justify-center text-white text-3xl font-bold mx-auto mb-4">
+              <div className="w-24 h-24 bg-gradient-to-br from-indigo-200 via-pink-200 to-amber-100 !text-slate-700 rounded-full flex items-center justify-center text-white text-3xl font-light mx-auto mb-4">
                 {selectedPatient.full_name.split(' ').map(n => n[0]).join('')}
               </div>
-              <h3 className="text-xl font-bold text-slate-800">{selectedPatient.full_name}</h3>
+              <h3 className="text-xl font-medium text-slate-900">{selectedPatient.full_name}</h3>
               <p className="text-sm text-slate-500 mt-1">
                 {selectedPatient.date_of_birth ? new Date().getFullYear() - new Date(selectedPatient.date_of_birth).getFullYear() : 'N/A'} años
               </p>
@@ -89,7 +89,7 @@ export function Patients() {
               </div>
             </div>
 
-            <div className="mt-6 pt-6 border-t border-slate-100">
+            <div className="mt-6 pt-6 border-t border-white/70">
               <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 Contacto de Emergencia
@@ -100,8 +100,8 @@ export function Patients() {
           </div>
 
           <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
-              <h4 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <div className="card p-6">
+              <h4 className="font-medium text-slate-900 mb-4 flex items-center gap-2">
                 <Heart className="w-5 h-5 text-red-500" />
                 Información Médica
               </h4>
@@ -166,18 +166,18 @@ export function Patients() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <button
                 onClick={() => setShowNewAppointment(true)}
-                className="bg-gradient-to-r from-blue-500 to-green-500 text-white py-3 px-4 rounded-xl font-medium hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                className="bg-ink text-white py-3 px-4 rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all flex items-center justify-center gap-2"
               >
                 <Calendar className="w-5 h-5" />
                 Nueva Cita
               </button>
-              <button className="bg-white border-2 border-blue-500 text-blue-600 py-3 px-4 rounded-xl font-medium hover:bg-blue-50 transition-all flex items-center justify-center gap-2">
+              <button className="bg-white border-2 border-blue-500 text-accent py-3 px-4 rounded-full font-medium hover:bg-blue-50 transition-all flex items-center justify-center gap-2">
                 <FileText className="w-5 h-5" />
                 Ver Historia
               </button>
               <button
                 onClick={() => setShowQuickPrescription(true)}
-                className="bg-white border-2 border-green-500 text-green-600 py-3 px-4 rounded-xl font-medium hover:bg-green-50 transition-all flex items-center justify-center gap-2"
+                className="bg-white border-2 border-green-500 text-green-600 py-3 px-4 rounded-full font-medium hover:bg-green-50 transition-all flex items-center justify-center gap-2"
               >
                 <FileText className="w-5 h-5" />
                 Generar Receta
@@ -187,16 +187,16 @@ export function Patients() {
             <div className="flex gap-3 mt-4">
               <button
                 onClick={() => setShowEditPatient(true)}
-                className="flex-1 px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-3 bg-white/70 border border-white text-slate-700 rounded-full font-medium hover:bg-white transition-all flex items-center justify-center gap-2"
               >
                 <Edit className="w-4 h-4" />
                 Editar Paciente
               </button>
-              <button className="flex-1 px-4 py-3 bg-blue-100 text-blue-700 rounded-xl font-medium hover:bg-blue-200 transition-all flex items-center justify-center gap-2">
+              <button className="flex-1 px-4 py-3 bg-blue-100 text-blue-700 rounded-full font-medium hover:bg-blue-200 transition-all flex items-center justify-center gap-2">
                 <Download className="w-4 h-4" />
                 Exportar Ficha
               </button>
-              <button className="px-4 py-3 bg-red-100 text-red-700 rounded-xl font-medium hover:bg-red-200 transition-all flex items-center justify-center gap-2">
+              <button className="px-4 py-3 bg-red-100 text-red-700 rounded-full font-medium hover:bg-red-200 transition-all flex items-center justify-center gap-2">
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
@@ -221,12 +221,12 @@ export function Patients() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">Pacientes</h2>
+          <h2 className="text-2xl font-medium text-slate-900">Pacientes</h2>
           <p className="text-sm text-slate-500 mt-1">{filteredPatients.length} pacientes registrados</p>
         </div>
         <button
           onClick={() => setShowNewPatient(true)}
-          className="bg-gradient-to-r from-blue-500 to-green-500 text-white py-3 px-6 rounded-xl font-medium hover:shadow-lg transition-all flex items-center gap-2"
+          className="bg-ink text-white py-3 px-6 rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all flex items-center gap-2"
         >
           <Plus className="w-5 h-5" />
           Nuevo Paciente
@@ -234,48 +234,48 @@ export function Patients() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+        <div className="card p-5 shadow-sm border border-white/70">
           <div className="flex items-center justify-between mb-3">
             <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-              <User className="w-6 h-6 text-blue-600" />
+              <User className="w-6 h-6 text-accent" />
             </div>
           </div>
-          <p className="text-3xl font-bold text-slate-800">{patientStats.total}</p>
+          <p className="text-3xl font-medium text-slate-900">{patientStats.total}</p>
           <p className="text-sm text-slate-500 mt-1">Total Pacientes</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+        <div className="card p-5 shadow-sm border border-white/70">
           <div className="flex items-center justify-between mb-3">
             <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
               <ChevronRight className="w-6 h-6 text-green-600" />
             </div>
           </div>
-          <p className="text-3xl font-bold text-slate-800">{patientStats.activo}</p>
+          <p className="text-3xl font-medium text-slate-900">{patientStats.activo}</p>
           <p className="text-sm text-slate-500 mt-1">Activos</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+        <div className="card p-5 shadow-sm border border-white/70">
           <div className="flex items-center justify-between mb-3">
             <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center">
               <Heart className="w-6 h-6 text-amber-600" />
             </div>
           </div>
-          <p className="text-3xl font-bold text-slate-800">{patientStats.seguimiento}</p>
+          <p className="text-3xl font-medium text-slate-900">{patientStats.seguimiento}</p>
           <p className="text-sm text-slate-500 mt-1">En Seguimiento</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+        <div className="card p-5 shadow-sm border border-white/70">
           <div className="flex items-center justify-between mb-3">
             <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
               <Plus className="w-6 h-6 text-purple-600" />
             </div>
           </div>
-          <p className="text-3xl font-bold text-slate-800">{patientStats.nuevosEsteMes}</p>
+          <p className="text-3xl font-medium text-slate-900">{patientStats.nuevosEsteMes}</p>
           <p className="text-sm text-slate-500 mt-1">Nuevos Este Mes</p>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+      <div className="card p-6">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="flex-1 relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
@@ -284,14 +284,14 @@ export function Patients() {
               placeholder="Buscar por nombre, email o ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="w-full pl-12 pr-4 py-3 field"
             />
           </div>
           <div className="flex gap-2">
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none transition-all"
+              className="px-4 py-3 bg-white/50 rounded-xl border border-white/80 focus:border-indigo-200 focus:outline-none transition-all"
             >
               <option value="all">Todos</option>
               <option value="activo">Activo</option>
@@ -302,24 +302,24 @@ export function Patients() {
             <div className="relative">
               <button
                 onClick={() => setShowFilterMenu(!showFilterMenu)}
-                className="px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 hover:bg-slate-100 transition-all"
+                className="px-4 py-3 bg-white/50 rounded-xl border border-white/80 hover:bg-slate-100 transition-all"
               >
                 <Filter className="w-5 h-5 text-slate-600" />
               </button>
               {showFilterMenu && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg border border-slate-200 z-10 p-4">
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg border border-white/80 z-10 p-4">
                   <h4 className="font-semibold text-slate-800 mb-3">Filtros Avanzados</h4>
                   <div className="space-y-3">
                     <div>
                       <label className="text-xs font-medium text-slate-600 block mb-1">Edad</label>
                       <div className="flex gap-2">
-                        <input type="number" placeholder="Min" className="w-full px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 text-sm" />
-                        <input type="number" placeholder="Max" className="w-full px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 text-sm" />
+                        <input type="number" placeholder="Min" className="w-full px-3 py-2 bg-white/50 rounded-lg border border-white/80 text-sm" />
+                        <input type="number" placeholder="Max" className="w-full px-3 py-2 bg-white/50 rounded-lg border border-white/80 text-sm" />
                       </div>
                     </div>
                     <div>
                       <label className="text-xs font-medium text-slate-600 block mb-1">Tipo de Sangre</label>
-                      <select className="w-full px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 text-sm">
+                      <select className="w-full px-3 py-2 bg-white/50 rounded-lg border border-white/80 text-sm">
                         <option value="">Todos</option>
                         <option value="A+">A+</option>
                         <option value="A-">A-</option>
@@ -331,7 +331,7 @@ export function Patients() {
                         <option value="AB-">AB-</option>
                       </select>
                     </div>
-                    <button className="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition-colors text-sm font-medium">
+                    <button className="w-full bg-accent text-white py-2 rounded-lg hover:bg-ink transition-colors text-sm font-medium">
                       Aplicar Filtros
                     </button>
                   </div>
@@ -347,14 +347,14 @@ export function Patients() {
           <div
             key={patient.id}
             onClick={() => setSelectedPatient(patient)}
-            className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 hover:shadow-lg transition-all cursor-pointer group"
+            className="card p-5 hover:bg-white/70 hover:shadow-float transition-all cursor-pointer group"
           >
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 bg-gradient-to-br from-blue-100 to-green-100 rounded-full flex items-center justify-center text-blue-600 font-semibold">
+              <div className="w-14 h-14 bg-gradient-to-br from-indigo-100 to-pink-100 rounded-full flex items-center justify-center text-accent font-semibold">
                 {patient.full_name.split(' ').map(n => n[0]).join('')}
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">
+                <h3 className="font-semibold text-slate-800 group-hover:text-accent transition-colors">
                   {patient.full_name}
                 </h3>
                 <p className="text-sm text-slate-500 mt-1">
@@ -364,7 +364,7 @@ export function Patients() {
                   {patient.status}
                 </span>
               </div>
-              <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-blue-500 transition-colors" />
+              <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-accent transition-colors" />
             </div>
           </div>
         ))}
@@ -377,7 +377,7 @@ export function Patients() {
           <p className="text-sm text-slate-500 mb-4">Intenta con otros términos de búsqueda</p>
           <button
             onClick={() => setShowNewPatient(true)}
-            className="bg-gradient-to-r from-blue-500 to-green-500 text-white py-3 px-6 rounded-xl font-medium hover:shadow-lg transition-all inline-flex items-center gap-2"
+            className="bg-ink text-white py-3 px-6 rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all inline-flex items-center gap-2"
           >
             <Plus className="w-5 h-5" />
             Agregar Primer Paciente
@@ -385,7 +385,7 @@ export function Patients() {
         </div>
       )}
 
-      <NewPatientModal isOpen={showNewPatient} onClose={() => setShowNewPatient(false)} />
+      <NewPatientModal isOpen={showNewPatient} onClose={() => setShowNewPatient(false)} onCreated={loadPatients} />
       <NewAppointmentModal isOpen={showNewAppointment} onClose={() => setShowNewAppointment(false)} />
       <QuickPrescriptionModal isOpen={showQuickPrescription} onClose={() => setShowQuickPrescription(false)} />
     </div>

@@ -1,18 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
-import {
-  Check,
-  Star,
-  Crown,
-  Activity,
-  ArrowLeft,
-  CreditCard,
-  Shield,
-} from 'lucide-react';
+import { Check, Star, Crown, Sparkles, ArrowLeft, CreditCard, Shield, Users } from 'lucide-react';
 
-export function PricingPage() {
-  const { profile, subscription, user, needsSubscription } = useAuth();
+export function PricingPage({ onBack }: { onBack?: () => void }) {
+  const { subscription, user, needsSubscription, organization } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
 
@@ -71,19 +63,10 @@ export function PricingPage() {
       icon: Star,
       price: '$10',
       period: '/mes',
-      features: [
-        'Pacientes ilimitados',
-        'Citas ilimitadas',
-        'Historias clínicas completas',
-        'Teleconsulta',
-        'Exportar PDF',
-        'Plantillas personalizadas',
-        'Soporte prioritario',
-      ],
-      disabled: [],
+      seats: 5,
+      features: ['Hasta 5 usuarios (doctores y asistentes)', 'Pacientes y citas ilimitados', 'Historias clínicas y recetas', 'Asistente IA por profesional', 'Analíticas de la clínica'],
       plan: 'monthly' as const,
-      color: 'from-blue-500 to-green-500',
-      current: subscription?.plan === 'monthly',
+      current: subscription?.plan === 'monthly' && !needsSubscription,
       popular: true,
     },
     {
@@ -91,122 +74,92 @@ export function PricingPage() {
       icon: Crown,
       price: '$87',
       period: '/año',
+      seats: 10,
       badge: 'Ahorra $33',
-      features: [
-        'Todo del plan Mensual',
-        '2 meses gratis',
-        'Soporte prioritario VIP',
-        'Actualizaciones anticipadas',
-      ],
-      disabled: [],
+      features: ['Hasta 10 usuarios', 'Todo lo del plan Mensual', '2 meses gratis', 'Soporte prioritario'],
       plan: 'yearly' as const,
-      color: 'from-purple-500 to-pink-500',
-      current: subscription?.plan === 'yearly',
+      current: subscription?.plan === 'yearly' && !needsSubscription,
     },
   ];
 
   if (verifying) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-green-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-green-500 rounded-2xl flex items-center justify-center shadow-xl mx-auto mb-4 animate-pulse">
-            <Activity className="w-9 h-9 text-white" />
+          <div className="w-14 h-14 glass rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
+            <Sparkles className="w-6 h-6 text-slate-700" />
           </div>
-          <p className="text-slate-700 font-medium">Verificando pago...</p>
-          <p className="text-slate-500 text-sm mt-1">Por favor espera un momento</p>
+          <p className="text-slate-700">Verificando pago…</p>
+          <p className="muted mt-1">Por favor espera un momento</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-green-50 py-12 px-4">
-      <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-12">
-          <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-green-500 rounded-2xl flex items-center justify-center shadow-xl mx-auto mb-4">
-            <Activity className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-4xl font-bold text-slate-800 mb-2">
-            {needsSubscription ? 'Tu suscripción ha expirado' : 'Elige tu Plan'}
+    <div className="min-h-screen py-10 px-4">
+      <div className="max-w-4xl mx-auto">
+        {onBack && (
+          <button onClick={onBack} className="btn-soft mb-6">
+            <ArrowLeft className="w-4 h-4" />
+            Volver
+          </button>
+        )}
+        <div className="text-center mb-10">
+          <span className="icon-btn mx-auto mb-4">
+            <Sparkles className="w-4 h-4" />
+          </span>
+          <p className="text-2xl font-light text-slate-600">{organization?.name}</p>
+          <h1 className="text-4xl font-semibold text-slate-900">
+            {needsSubscription && subscription?.plan !== 'free' ? 'Tu suscripción expiró' : 'Elige el plan de tu clínica'}
           </h1>
-          <p className="text-slate-500 text-lg">
-            {needsSubscription ? (
-              <span className="text-red-500 font-medium">Selecciona un plan para continuar usando DrMedicalSoft Pro</span>
-            ) : (
-              <>Bienvenido, <span className="font-semibold text-slate-700">{profile?.full_name || user?.email}</span></>
-            )}
-          </p>
+          <p className="muted mt-2">Un solo pago por clínica: todos los miembros comparten el plan.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto mb-8">
           {plans.map((p) => {
             const Icon = p.icon;
-            const isActive = p.current;
             return (
-              <div
-                key={p.plan}
-                className={`relative bg-white/80 backdrop-blur-lg rounded-2xl border-2 p-6 flex flex-col transition-all ${
-                  p.popular
-                    ? 'border-blue-400 shadow-xl scale-105'
-                    : 'border-slate-200 shadow-sm hover:shadow-lg'
-                }`}
-              >
-                {p.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-500 to-green-500 text-white text-xs font-bold px-4 py-1 rounded-full">
-                    MÁS POPULAR
-                  </div>
+              <div key={p.plan} className={`relative card p-7 flex flex-col ${p.popular ? 'ring-2 ring-ink' : ''}`}>
+                {(p.popular || p.badge) && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-ink text-white text-xs px-4 py-1">
+                    {p.badge || 'Más popular'}
+                  </span>
                 )}
-                {p.badge && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs font-bold px-4 py-1 rounded-full">
-                    {p.badge}
-                  </div>
-                )}
-
-                <div className="text-center mb-6">
-                  <div className={`w-12 h-12 bg-gradient-to-br ${p.color} rounded-xl flex items-center justify-center mx-auto mb-3`}>
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-800">{p.name}</h3>
-                  <div className="mt-2">
-                    <span className="text-4xl font-bold text-slate-800">{p.price}</span>
-                    <span className="text-slate-500">{p.period}</span>
-                  </div>
+                <div className="flex items-center justify-between">
+                  <span className="w-11 h-11 rounded-full bg-white/90 flex items-center justify-center shadow-sm">
+                    <Icon className="w-5 h-5 text-slate-700" />
+                  </span>
+                  <span className="badge bg-white/80 text-slate-600">
+                    <Users className="w-3 h-3 mr-1" />
+                    {p.seats} usuarios
+                  </span>
                 </div>
-
-                <div className="flex-1 space-y-3 mb-6">
-                  {p.features.map((f, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <Check className="w-5 h-5 text-green-500 flex-shrink-0" />
-                      <span className="text-sm text-slate-700">{f}</span>
-                    </div>
-                  ))}
-                  {p.disabled.map((f, i) => (
-                    <div key={i} className="flex items-center gap-2 opacity-40">
-                      <span className="w-5 h-5 flex items-center justify-center text-slate-400 flex-shrink-0">—</span>
-                      <span className="text-sm text-slate-500 line-through">{f}</span>
+                <h3 className="mt-5 text-xl text-slate-900">{p.name}</h3>
+                <p className="mt-1">
+                  <span className="text-5xl font-light text-slate-900">{p.price}</span>
+                  <span className="text-slate-500">{p.period}</span>
+                </p>
+                <div className="flex-1 space-y-2.5 my-6">
+                  {p.features.map((f) => (
+                    <div key={f} className="flex items-center gap-2 text-sm text-slate-700">
+                      <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                      {f}
                     </div>
                   ))}
                 </div>
-
-                {isActive ? (
-                  <button
-                    disabled
-                    className="w-full py-3 rounded-xl font-medium bg-green-100 text-green-700 flex items-center justify-center gap-2"
-                  >
-                    <Check className="w-5 h-5" />
-                    Plan Actual
+                {p.current ? (
+                  <button disabled className="btn-soft w-full py-3">
+                    <Check className="w-4 h-4" />
+                    Plan actual
                   </button>
                 ) : (
-                  <button
-                    onClick={() => handleSubscribe(p.plan)}
-                    disabled={loading === p.plan}
-                    className={`w-full py-3 rounded-xl font-medium text-white bg-gradient-to-r ${p.color} hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50`}
-                  >
+                  <button onClick={() => handleSubscribe(p.plan)} disabled={loading === p.plan} className="btn-ink w-full py-3">
                     {loading === p.plan ? (
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
-                        <CreditCard className="w-5 h-5" />
+                        <CreditCard className="w-4 h-4" />
                         Pagar con Stripe
                       </>
                     )}
@@ -217,29 +170,16 @@ export function PricingPage() {
           })}
         </div>
 
-        <div className="flex items-center justify-center gap-6 text-sm text-slate-500">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-green-500" />
+        <div className="flex items-center justify-center gap-6 muted">
+          <span className="flex items-center gap-2">
+            <Shield className="w-4 h-4" />
             Pago seguro con Stripe
-          </div>
-          <div className="flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-blue-500" />
+          </span>
+          <span className="flex items-center gap-2">
+            <CreditCard className="w-4 h-4" />
             Cancela cuando quieras
-          </div>
+          </span>
         </div>
-
-        {!needsSubscription && (
-          <div className="mt-8 text-center">
-            <a
-              href="/"
-              onClick={(e) => { e.preventDefault(); window.location.reload(); }}
-              className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Ir al Dashboard
-            </a>
-          </div>
-        )}
       </div>
     </div>
   );

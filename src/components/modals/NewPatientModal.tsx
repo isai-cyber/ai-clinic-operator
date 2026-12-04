@@ -1,12 +1,18 @@
 import { useState } from 'react';
+import { api } from '../../lib/api';
+import { DoctorSelect } from './DoctorSelect';
 import { X, User, Mail, Phone, Calendar, MapPin, Heart, AlertTriangle } from 'lucide-react';
 
 interface NewPatientModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onCreated?: () => void;
 }
 
-export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
+export function NewPatientModal({ isOpen, onClose, onCreated }: NewPatientModalProps) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [doctorId, setDoctorId] = useState('');
   const [formData, setFormData] = useState({
     fullName: '',
     dateOfBirth: '',
@@ -23,18 +29,40 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Nuevo paciente:', formData);
-    onClose();
+    setSaving(true);
+    setError(null);
+    try {
+      await api.post('/api/patients', {
+        full_name: formData.fullName,
+        date_of_birth: formData.dateOfBirth,
+        gender: formData.gender,
+        blood_type: formData.bloodType,
+        email: formData.email,
+        phone: formData.phone,
+        address: formData.address,
+        emergency_contact_name: formData.emergencyContactName,
+        emergency_contact_phone: formData.emergencyContactPhone,
+        allergies: formData.allergies,
+        chronic_conditions: formData.chronicConditions,
+        doctor_id: doctorId || undefined,
+      });
+      setFormData({ fullName: '', dateOfBirth: '', gender: '', bloodType: '', email: '', phone: '', address: '', emergencyContactName: '', emergencyContactPhone: '', allergies: '', chronicConditions: '' });
+      onCreated?.();
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setSaving(false);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div className="modal-backdrop">
+      <div className="modal-panel max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-xl border-b border-white/80 p-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">Nuevo Paciente</h2>
+            <h2 className="text-2xl font-medium text-slate-900">Nuevo Paciente</h2>
             <p className="text-sm text-slate-500 mt-1">Registrar un paciente en el sistema</p>
           </div>
           <button
@@ -46,9 +74,10 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          <DoctorSelect value={doctorId} onChange={setDoctorId} isOpen={isOpen} />
           <div>
             <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-              <User className="w-5 h-5 text-blue-500" />
+              <User className="w-5 h-5 text-accent" />
               Información Personal
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -62,7 +91,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   placeholder="Nombre y apellidos"
                   required
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -76,7 +105,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.dateOfBirth}
                   onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
                   required
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -88,7 +117,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.gender}
                   onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                   required
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 >
                   <option value="">Seleccionar</option>
                   <option value="masculino">Masculino</option>
@@ -105,7 +134,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                 <select
                   value={formData.bloodType}
                   onChange={(e) => setFormData({ ...formData, bloodType: e.target.value })}
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 >
                   <option value="">Seleccionar</option>
                   <option value="A+">A+</option>
@@ -137,7 +166,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="ejemplo@email.com"
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -152,7 +181,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="+1 (555) 123-4567"
                   required
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -166,7 +195,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                   placeholder="Calle, número, ciudad"
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
             </div>
@@ -187,7 +216,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.emergencyContactName}
                   onChange={(e) => setFormData({ ...formData, emergencyContactName: e.target.value })}
                   placeholder="Nombre completo"
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -200,7 +229,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.emergencyContactPhone}
                   onChange={(e) => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
                   placeholder="+1 (555) 123-4567"
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
             </div>
@@ -218,7 +247,7 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.allergies}
                   onChange={(e) => setFormData({ ...formData, allergies: e.target.value })}
                   placeholder="Separar por comas: Penicilina, Polen, etc."
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
 
@@ -231,25 +260,27 @@ export function NewPatientModal({ isOpen, onClose }: NewPatientModalProps) {
                   value={formData.chronicConditions}
                   onChange={(e) => setFormData({ ...formData, chronicConditions: e.target.value })}
                   placeholder="Separar por comas: Diabetes, Hipertensión, etc."
-                  className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  className="field"
                 />
               </div>
             </div>
           </div>
 
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-3 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all"
+              className="flex-1 px-6 py-3 bg-white/70 border border-white text-slate-700 rounded-full font-medium hover:bg-white transition-all"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-green-500 text-white rounded-xl font-medium hover:shadow-lg transition-all"
+              disabled={saving}
+              className="flex-1 px-6 py-3 bg-ink text-white rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all"
             >
-              Registrar Paciente
+              {saving ? 'Guardando…' : 'Registrar Paciente'}
             </button>
           </div>
         </form>

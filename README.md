@@ -1,242 +1,148 @@
 # AI Clinic Operator
 
-**An AI Operator System for single-doctor medical practices.**
+**Micro SaaS multiusuario para clínicas y consultorios, con un operador clínico de IA (LangGraph + DeepSeek).**
 
-AI Clinic Operator combines a full practice-management app (patients, appointments, medical alerts, analytics) with a private, self-hosted AI assistant that can be automated to act on your behalf — reachable through its own chat, and extensible to other tools via [MCP](https://modelcontextprotocol.io) servers.
+Cada clínica es un espacio de trabajo (tenant) aislado. Dentro de ella, cada profesional tiene su propio perfil, pacientes, agenda, notas y asistente de IA; el dueño y los administradores ven la clínica completa. Por encima de todos, un **súper administrador** de plataforma gestiona clínicas, usuarios, planes y módulos desde un panel modular.
 
-It is built for the solo practitioner who wants the leverage of a clinic staff — scheduling, reminders, record-keeping, and an AI operator that can be wired into the rest of their toolchain — without adopting a bloated, multi-tenant SaaS platform.
+> ⚠️ **No es un dispositivo médico certificado.** Ayuda a gestionar el flujo administrativo e informativo de una práctica. No ofrece diagnóstico ni tratamiento y no ha sido evaluado por ninguna autoridad regulatoria. Úsalo cumpliendo la normativa de datos de salud que te aplique (NOM-024, LFPDPPP, HIPAA, GDPR…). Ver [Datos y cumplimiento](#datos-y-cumplimiento).
 
-> ⚠️ **Not a certified medical device.** This software helps a doctor manage their own practice's administrative and informational workflow. It does not provide medical advice, diagnosis, or treatment, and has not been evaluated by any regulatory body (FDA, EMA, etc.). Use it at your own discretion and in compliance with your local health-data regulations (HIPAA, GDPR, etc.) — see [Data & Compliance](#data--compliance) below.
+## Capturas
 
-## Screenshots
-
-| Dashboard | Patients |
+| Dashboard | Asistente IA |
 |---|---|
-| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Patients](docs/screenshots/02-patients.png) |
+| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Asistente IA](docs/screenshots/02-asistente-ia.png) |
 
-| Appointments / Agenda | Analytics |
+| Equipo (multiusuario) | Historias clínicas |
 |---|---|
-| ![Appointments](docs/screenshots/03-appointments.png) | ![Analytics](docs/screenshots/04-analytics.png) |
+| ![Equipo](docs/screenshots/03-equipo.png) | ![Historias](docs/screenshots/04-historias-clinicas.png) |
 
-| AI Assistant | Settings |
+| Súper admin · Dashboard global | Súper admin · Clínicas y módulos |
 |---|---|
-| ![AI Assistant](docs/screenshots/05-ai-assistant.png) | ![Settings](docs/screenshots/06-settings.png) |
+| ![Súper admin](docs/screenshots/06-superadmin-dashboard.png) | ![Clínicas](docs/screenshots/07-superadmin-clinicas.png) |
 
-## Features
+| Acceso | Móvil |
+|---|---|
+| ![Login](docs/screenshots/09-login.png) | ![Móvil](docs/screenshots/10-movil.png) |
 
-- **Patients** — full patient records: demographics, allergies, chronic conditions, current medications, status tracking.
-- **Appointments / Digital Agenda** — day/week/month views, create/confirm/cancel/complete a visit, filtered search.
-- **Medical alerts** — pending-action reminders (e.g. a prescription due for renewal) surfaced on the dashboard and in notifications.
-- **Analytics** — patient and appointment trends, subscription status, demographics (age, gender, blood type, top chronic conditions), built with an accessible, colorblind-safe chart palette.
-- **Real notifications** — a persistent notification feed (upcoming appointments, pending alerts, AI assistant replies) with read/unread state and browser push notifications, not a decorative badge.
-- **AI Assistant, self-hosted** — a per-doctor AI agent running on [NanoClaw](https://github.com/nanocoai/nanoclaw), an open-source, container-isolated agent runtime. Your data and conversations stay on your own machine; the only external call is to whichever model provider you choose (Anthropic Claude or OpenCode).
-- **MCP-extensible** — the AI assistant's agent runtime can be wired to external tools (calendars, messaging apps, EHR exports, etc.) through the [Model Context Protocol](https://modelcontextprotocol.io). See [Automating with MCP](#automating-with-mcp) below.
-- **Subscriptions & billing** — Stripe Checkout integration for monthly/annual plans.
+## Modelo multiusuario
 
-## Architecture
+| Rol | Alcance |
+|---|---|
+| **Súper administrador** (plataforma) | Dashboard global (MRR, clínicas, usuarios, crecimiento), clínicas (suspender/reactivar, asignar plan, activar/desactivar módulos), usuarios (desactivar, nombrar súper admins), suscripciones y bitácora de auditoría. Sólo métricas agregadas: **no lee expedientes**. |
+| **Dueño** (clínica) | Toda la clínica, equipo, plan y facturación. |
+| **Administrador** | Toda la clínica y el equipo (no puede nombrar otros administradores). |
+| **Doctor** | Sólo **sus** pacientes, citas, historias, recetas y notas. |
+| **Asistente** | Agenda y pacientes de toda la clínica; sin historias clínicas ni recetas. |
+
+- El aislamiento se aplica en el backend (`scope()` en `server/src/middleware/auth.ts`): toda consulta filtra por `organization_id` y, para doctores, por `user_id`. La clínica activa llega en la cabecera `X-Organization-Id` y siempre se valida contra la membresía.
+- Un usuario puede pertenecer a varias clínicas y cambiar entre ellas desde el selector superior.
+- Invitaciones por enlace (7 días). Los asientos dependen del plan (`PLAN_SEATS_*`).
+- La suscripción es **por clínica**; todos sus miembros la heredan.
+- Al quitar a un miembro, sus registros pasan al dueño para que la clínica no pierda información.
+
+### Súper administrador
+
+Promueve una cuenta de cualquiera de estas formas:
+
+```bash
+# 1) Variable de entorno: se aplica al registrarse o iniciar sesión
+SUPERADMIN_EMAILS=tu@correo.com
+
+# 2) Script
+cd server && npm run superadmin -- tu@correo.com
+```
+
+El panel es **modular**: cada módulo vive en `server/src/admin/modules/<id>.ts` y se registra en `server/src/admin/index.ts`; el frontend asocia el id con su vista en `src/components/admin/AdminPanel.tsx`. Con `ADMIN_MODULES=overview,organizations` habilitas sólo un subconjunto.
+
+Los **módulos por clínica** (Historias clínicas, Analíticas, Asistente IA, Equipo) se declaran en `server/src/lib/modules.ts`; el súper admin los activa por clínica y el backend los hace cumplir con `requireFeature()`.
+
+## Asistente IA: LangGraph + DeepSeek
+
+`server/src/services/agent/` contiene un grafo **LangGraph** (`StateGraph` con nodos `agent` → `tools` → `agent`) que usa **DeepSeek** (`@langchain/deepseek`) como modelo. El agente tiene herramientas que consultan la base de datos con el mismo aislamiento que el usuario:
+
+| Herramienta | Qué hace |
+|---|---|
+| `buscar_pacientes` | Busca pacientes por nombre |
+| `resumen_paciente` | Expediente resumido (consultas, recetas, citas, alertas) |
+| `consultar_agenda` | Citas por fecha/rango |
+| `alertas_pendientes` | Recetas por renovar, estudios, controles |
+| `estadisticas` | Pacientes por estado y citas del mes |
+| `crear_nota` | Guarda una nota personal (sólo si el usuario lo pide) |
+
+Cada profesional tiene su propio historial de conversación (`agent_messages`). Las respuestas y el estado ("Consultando agenda…") llegan al navegador por SSE. Para agregar herramientas, añádelas en `tools.ts`.
+
+## Arquitectura
 
 ```
-┌──────────────────┐      ┌───────────────────┐      ┌──────────────────┐
-│  React + Vite     │◄────►│  Express + Node    │◄────►│  PostgreSQL       │
-│  (src/)            │ HTTP │  (server/)         │  SQL │  (Docker Compose) │
-└──────────────────┘      └─────────┬──────────┘      └──────────────────┘
-                                      │ HTTP + SSE (local bridge)
-                                      ▼
-                            ┌───────────────────────┐
-                            │  NanoClaw agent host    │  ← self-hosted, separate
-                            │  (one agent per doctor) │     process, own repo
-                            └──────────┬─────────────┘
-                                       │ MCP (optional)
-                                       ▼
-                         External tools: calendars, messaging,
-                         EHR exports, custom internal APIs, ...
+React + Vite (src/)  ──HTTP/SSE──►  Express (server/)  ──SQL──►  PostgreSQL
+                                        │
+                                        └── LangGraph agent ──► API de DeepSeek
 ```
 
-- **Frontend**: React 18 + TypeScript + Vite + Tailwind CSS, no server-side rendering.
-- **Backend**: Node.js + Express + TypeScript, plain SQL via `pg` (no ORM).
-- **Database**: PostgreSQL 15, run locally via Docker Compose for development.
-- **AI runtime**: [NanoClaw](https://github.com/nanocoai/nanoclaw) v2, run as its own local process (optionally a persistent `launchd`/`systemd` service), bridged to the app through NanoClaw's `local-web` channel adapter over HTTP + Server-Sent Events.
-- **Auth**: self-issued JWTs, bcrypt-hashed passwords — no third-party auth dependency.
+## Puesta en marcha
 
-## Quick Start
-
-### Prerequisites
-
-- Node.js 20+ and npm
-- Docker (Desktop or Engine) — for the local PostgreSQL database
-- (Optional, for the AI Assistant) Node.js 22+, pnpm 10+, and an Anthropic or OpenCode-compatible API credential
-
-### 1. Clone and start the database
+Requisitos: Node.js 20+, Docker (para PostgreSQL) y una API key de [DeepSeek](https://platform.deepseek.com).
 
 ```bash
 git clone https://github.com/isai-cyber/ai-clinic-operator.git
 cd ai-clinic-operator
-docker compose up -d
+docker compose up -d                 # PostgreSQL en el puerto 5434
 ```
 
-This starts a local PostgreSQL 15 container on port `5434` (chosen to avoid clashing with a default local Postgres install on `5432`). Credentials are defined in `docker-compose.yml` — change them before deploying anywhere beyond your own machine.
-
-### 2. Set up the backend
+Backend:
 
 ```bash
 cd server
-cp .env.example .env
-```
-
-Edit `server/.env`:
-
-```bash
-DATABASE_URL=postgresql://drmedical:<password-from-docker-compose.yml>@localhost:5434/drmedicalsoft
-JWT_SECRET=<generate one: openssl rand -hex 32>
-PORT=3001
-CORS_ORIGIN=http://localhost:5173
-STRIPE_SECRET_KEY=            # optional, only needed for the billing flow
-GOAFFPRO_ACCESS_TOKEN=        # optional, affiliate tracking
-NANOCLAW_PATH=                # optional, see "AI Assistant Setup" below
-NANOCLAW_LOCAL_WEB_URL=http://127.0.0.1:3210
-```
-
-Install dependencies, apply the schema, and start the API:
-
-```bash
+cp .env.example .env                 # completa DATABASE_URL, JWT_SECRET, DEEPSEEK_API_KEY, SUPERADMIN_EMAILS
 npm install
-npm run db:migrate
-npm run dev
+npm run db:migrate                   # idempotente: también migra bases existentes a multi-clínica
+npm run dev                          # http://localhost:3001
 ```
 
-The API listens on `http://localhost:3001`.
-
-### 3. Set up the frontend
-
-From the project root (a separate terminal):
+Frontend (otra terminal, en la raíz):
 
 ```bash
-cp .env.example .env
-# VITE_API_URL=http://localhost:3001
-
+cp .env.example .env                 # VITE_API_URL=http://localhost:3001
 npm install
-npm run dev
+npm run dev                          # http://localhost:5173
 ```
 
-Open `http://localhost:5173`, register a doctor account, and you're in.
+Variables principales de `server/.env`:
 
-## AI Assistant Setup (NanoClaw)
-
-The AI Assistant is an optional add-on. The app runs fully without it (every other feature works standalone); the "AI Assistant" tab will simply have nothing to talk to until you complete this section.
-
-### 1. Install NanoClaw
-
-NanoClaw is a separate, independent project — it is **not** vendored into this repo, and it manages its own containers, credentials, and data directory.
-
-```bash
-git clone https://github.com/nanocoai/nanoclaw.git ~/nanoclaw
-cd ~/nanoclaw
-pnpm install
-```
-
-### 2. Add the local-web channel adapter
-
-NanoClaw ships channel adapters (WhatsApp, Telegram, Slack, a local web bridge, ...) on a separate `channels` git branch, so a fresh install stays minimal. Pull in the one this app uses to bridge chat into its own UI:
-
-```bash
-git fetch origin channels
-git show origin/channels:src/channels/local-web.ts > src/channels/local-web.ts
-git show origin/channels:src/channels/local-web-conversations.ts > src/channels/local-web-conversations.ts
-git show origin/channels:src/channels/local-web-page.html > src/channels/local-web-page.html
-git show origin/channels:src/channels/local-web-page.js > src/channels/local-web-page.js
-git show origin/channels:src/channels/local-web-page.css > src/channels/local-web-page.css
-git show origin/channels:src/channels/local-web-chat.css > src/channels/local-web-chat.css
-git show origin/channels:src/channels/local-web-conversation-ui.js > src/channels/local-web-conversation-ui.js
-git show origin/channels:src/channels/local-web-conversations.css > src/channels/local-web-conversations.css
-
-echo "import './local-web.js';" >> src/channels/index.ts
-pnpm add markdown-it@15.0.0
-pnpm run build
-```
-
-### 3. Run the host and register your credential
-
-```bash
-pnpm exec tsx setup/index.ts --step environment
-pnpm exec tsx setup/index.ts --step container
-pnpm run dev   # starts the host; leave it running, or install as a service (step 4)
-```
-
-In another terminal, register your own Anthropic API key (create one at [console.anthropic.com](https://console.anthropic.com/settings/keys) — this project never sees or stores it):
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-onecli secrets create --name "Anthropic" --type anthropic --value "YOUR_API_KEY" --host-pattern "api.anthropic.com"
-```
-
-Prefer OpenCode (OpenRouter/OpenAI-compatible models) instead of Claude? NanoClaw supports it as a per-agent-group provider — see `/add-opencode` in NanoClaw's own docs.
-
-### 4. (Recommended) run NanoClaw as a persistent service
-
-So it survives reboots without a terminal open:
-
-```bash
-cd ~/nanoclaw
-pnpm exec tsx setup/index.ts --step service
-```
-
-### 5. Point the backend at it
-
-In `server/.env`:
-
-```bash
-NANOCLAW_PATH=/absolute/path/to/nanoclaw
-NANOCLAW_LOCAL_WEB_URL=http://127.0.0.1:3210
-```
-
-Restart the backend (`npm run dev` in `server/`). The backend auto-provisions one NanoClaw agent group per doctor on first message — no manual per-user setup required.
-
-## Automating with MCP
-
-NanoClaw's agent runtime accepts [MCP](https://modelcontextprotocol.io) servers **per agent group**, so your clinic's AI assistant can call out to other tools during a conversation — not just answer from its own memory.
-
-Attach an MCP server to a doctor's agent group with the `ncl` CLI (from inside the NanoClaw checkout):
-
-```bash
-cd ~/nanoclaw
-npx tsx src/cli/client.ts groups config add-mcp-server \
-  --id <agent-group-id> \
-  --name google-calendar \
-  --command npx \
-  --args '["-y", "@your-org/google-calendar-mcp"]' \
-  --env '{"GOOGLE_CALENDAR_CREDENTIALS": "..."}'
-
-npx tsx src/cli/client.ts groups restart --id <agent-group-id>
-```
-
-(Find `<agent-group-id>` with `npx tsx src/cli/client.ts groups list`, or read it from the `doctor_agent_conversations` table in this app's own database.)
-
-Once wired, a doctor can ask the assistant things like "move tomorrow's 3pm to Friday and update my calendar" or "send today's follow-up list to our clinic's Slack channel" — the assistant reasons over your practice's data via this app, and takes action in the connected tool via MCP.
-
-Ideas for a first integration:
-- **Calendar sync** — a calendar MCP server so the assistant can read/write your personal calendar alongside the in-app agenda.
-- **Messaging** — a Slack/Telegram MCP server so the assistant can notify staff or relay reminders.
-- **Document generation** — an MCP server that renders a prescription or referral letter as a PDF from data the assistant already has.
-
-MCP servers run inside NanoClaw's own container sandbox, one process per session — they never get direct access to this app's database or credentials unless you explicitly wire that yourself.
-
-## Data & Compliance
-
-This project stores patient data in your own PostgreSQL instance — nothing leaves your infrastructure except: (a) Stripe, if you enable billing, and (b) whichever AI model provider (Anthropic, OpenRouter, etc.) you configure for the assistant, which only receives what a conversation explicitly sends it. You are responsible for configuring backups, encryption at rest, access control, and compliance with the regulations that apply to you (HIPAA, GDPR, or your local equivalent) before using this with real patient data.
-
-## Tech Stack
-
-| Layer | Technology |
+| Variable | Descripción |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts |
-| Backend | Node.js, Express, TypeScript |
-| Database | PostgreSQL 15 |
+| `DATABASE_URL`, `JWT_SECRET` | Base de datos y firma de sesiones |
+| `DEEPSEEK_API_KEY` | API key de DeepSeek (requerida para el asistente) |
+| `DEEPSEEK_MODEL` | Por defecto `deepseek-chat` |
+| `DEEPSEEK_BASE_URL` | Opcional, endpoint compatible con OpenAI |
+| `SUPERADMIN_EMAILS` | Correos promovidos a súper administrador |
+| `ADMIN_MODULES` | Módulos del panel de súper admin (vacío = todos) |
+| `PLAN_SEATS_FREE/MONTHLY/YEARLY` | Usuarios incluidos por plan (1/5/10) |
+| `STRIPE_SECRET_KEY` | Opcional, cobro con Stripe Checkout |
+
+### Migrar una instalación existente
+
+`npm run db:migrate` crea una clínica propia para cada usuario existente, lo nombra dueño y mueve ahí sus pacientes, citas, historias y suscripción. Se puede correr varias veces sin efectos duplicados.
+
+## Diseño
+
+Interfaz "glass": fondo pastel (lavanda, menta, rosa), tarjetas de vidrio esmerilado, botones tipo píldora en negro, rail de iconos lateral y acentos azul/durazno. Tipografía Outfit (autoalojada vía `@fontsource/outfit`). Los estilos base están en `src/index.css` (`.card`, `.btn-ink`, `.chip`, `.field`, `.arrow-btn`…).
+
+## Datos y cumplimiento
+
+Los datos de pacientes viven en tu PostgreSQL. Salen de tu infraestructura sólo: (a) a Stripe si activas cobros y (b) a DeepSeek, que recibe el contenido de la conversación y los resultados de las herramientas que el agente consulte. Evalúa si eso es compatible con tu normativa antes de usar datos reales, y configura respaldos, cifrado y control de acceso.
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts, lucide-react |
+| Backend | Node.js, Express, TypeScript, `pg` |
+| IA | LangGraph (`@langchain/langgraph`), DeepSeek (`@langchain/deepseek`) |
+| Base de datos | PostgreSQL 15 |
 | Auth | JWT + bcrypt |
-| AI runtime | [NanoClaw](https://github.com/nanocoai/nanoclaw) (Claude Agent SDK / Codex / OpenCode / Ollama) |
-| Payments | Stripe Checkout |
+| Pagos | Stripe Checkout |
 
-## License
+## Licencia
 
-Licensed under the **GNU Affero General Public License v3.0 or later** (AGPL-3.0-or-later) — see [LICENSE](LICENSE).
-
-In short: you're free to use, modify, and self-host this software. If you modify it and offer it as a network service to others, the AGPL requires you to make your modified source available to those users as well.
+**GNU Affero General Public License v3.0 o posterior** (AGPL-3.0-or-later) — ver [LICENSE](LICENSE). Si modificas el software y lo ofreces como servicio de red, debes poner tu código modificado a disposición de esos usuarios.

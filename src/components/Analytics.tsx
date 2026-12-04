@@ -94,12 +94,12 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm hover:shadow-lg transition-all duration-300 border border-slate-100">
+    <div className="card p-5 lg:p-6 transition-all duration-300 hover:shadow-float">
       <div className="flex items-center gap-3 mb-1">
         <div className={`${color} w-9 h-9 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0`}>
           <Icon className="w-4.5 h-4.5 text-white" />
         </div>
-        <h3 className="text-base font-bold text-slate-800">{title}</h3>
+        <h3 className="text-base font-medium text-slate-900">{title}</h3>
       </div>
       {subtitle && <p className="text-sm text-slate-500 mb-4 ml-12">{subtitle}</p>}
       <div className={subtitle ? '' : 'mt-4'}>{children}</div>
@@ -109,11 +109,11 @@ function ChartCard({
 
 function KpiTile({ icon: Icon, color, value, label }: { icon: LucideIcon; color: string; value: string; label: string }) {
   return (
-    <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm hover:shadow-lg transition-all duration-300 border border-slate-100 group">
-      <div className={`${color} w-12 h-12 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform mb-4`}>
-        <Icon className="w-6 h-6 text-white" />
+    <div className="card p-5 lg:p-6 transition-all duration-300 hover:shadow-float group">
+      <div className={`${color} w-11 h-11 rounded-full flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform mb-4`}>
+        <Icon className="w-5 h-5 text-slate-700" />
       </div>
-      <div className="text-3xl font-bold text-slate-800 mb-1">{value}</div>
+      <div className="text-3xl font-light text-slate-900 mb-1">{value}</div>
       <div className="text-sm text-slate-500">{label}</div>
     </div>
   );
@@ -196,20 +196,20 @@ export function Analytics() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-green-500 p-6 lg:p-8 shadow-lg shadow-blue-500/20 text-white">
-        <h2 className="text-2xl font-bold">Panel de Analíticas</h2>
-        <p className="text-blue-50/90 mt-1">Una vista completa del crecimiento y la salud de tu práctica médica</p>
+      <div className="glass-tint rounded-3xl p-6 lg:p-8">
+        <h2 className="text-2xl font-normal text-slate-900">Panel de analíticas</h2>
+        <p className="muted mt-1">Una vista completa del crecimiento y la salud de tu práctica (según tu alcance en la clínica)</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
-        <KpiTile icon={Users} color="bg-gradient-to-br from-blue-500 to-blue-600" value={String(totalPatients)} label="Pacientes Totales" />
-        <KpiTile icon={CalendarDays} color="bg-gradient-to-br from-green-500 to-green-600" value={String(totalAppointments)} label="Citas Registradas" />
-        <KpiTile icon={TrendingUp} color="bg-gradient-to-br from-amber-500 to-orange-500" value={`${completionRate}%`} label="Tasa de Finalización" />
-        <KpiTile icon={HeartPulse} color="bg-gradient-to-br from-violet-500 to-purple-600" value={topCondition} label="Condición Más Frecuente" />
+        <KpiTile icon={Users} color="bg-gradient-to-br from-sky-100 to-white" value={String(totalPatients)} label="Pacientes Totales" />
+        <KpiTile icon={CalendarDays} color="bg-gradient-to-br from-emerald-100 to-white" value={String(totalAppointments)} label="Citas Registradas" />
+        <KpiTile icon={TrendingUp} color="bg-gradient-to-br from-amber-100 to-white" value={`${completionRate}%`} label="Tasa de Finalización" />
+        <KpiTile icon={HeartPulse} color="bg-gradient-to-br from-violet-100 to-white" value={topCondition} label="Condición Más Frecuente" />
       </div>
 
       {subscription && subVisual && SubIcon && (
-        <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm hover:shadow-lg transition-all duration-300 border border-slate-100 flex items-center gap-4">
+        <div className="card p-5 lg:p-6 transition-all duration-300 hover:shadow-float flex items-center gap-4">
           <div
             className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
             style={{ backgroundColor: subVisual.color }}
@@ -218,7 +218,7 @@ export function Analytics() {
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold text-slate-800 capitalize">
+              <span className="text-lg font-medium text-slate-900 capitalize">
                 Plan {subscription.plan === 'free' ? 'Gratuito' : subscription.plan === 'monthly' ? 'Mensual' : 'Anual'}
               </span>
               <span
@@ -237,7 +237,7 @@ export function Analytics() {
           </div>
           {patientsThisMonth > 0 && (
             <div className="hidden sm:flex flex-col items-end text-right">
-              <span className="text-2xl font-bold text-slate-800">+{patientsThisMonth}</span>
+              <span className="text-2xl font-medium text-slate-900">+{patientsThisMonth}</span>
               <span className="text-xs text-slate-500">pacientes este mes</span>
             </div>
           )}
@@ -249,7 +249,7 @@ export function Analytics() {
           title="Pacientes Nuevos por Mes"
           subtitle="Crecimiento de tu cartera de pacientes"
           icon={TrendingUp}
-          color="bg-gradient-to-br from-blue-500 to-blue-600"
+          color="bg-gradient-to-br from-sky-100 to-white"
         >
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={patientsAppointments?.patientsByMonth || []}>
@@ -266,7 +266,7 @@ export function Analytics() {
           title="Citas por Mes y Estado"
           subtitle="Volumen de citas según su estado"
           icon={CalendarDays}
-          color="bg-gradient-to-br from-green-500 to-green-600"
+          color="bg-gradient-to-br from-emerald-100 to-white"
         >
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={appointmentsByMonth}>
@@ -359,7 +359,7 @@ export function Analytics() {
         title="Condiciones Crónicas Más Frecuentes"
         subtitle="Top 10 condiciones registradas en tus pacientes"
         icon={HeartPulse}
-        color="bg-gradient-to-br from-violet-500 to-purple-600"
+        color="bg-gradient-to-br from-violet-100 to-white"
       >
         <ResponsiveContainer width="100%" height={Math.max(200, (demographics?.topConditions.length || 0) * 40)}>
           <BarChart data={demographics?.topConditions || []} layout="vertical">

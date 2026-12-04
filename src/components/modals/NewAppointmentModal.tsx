@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Calendar, Clock, User, Video, FileText } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { Patient } from '../../types';
+import { DoctorSelect } from './DoctorSelect';
 
 interface NewAppointmentModalProps {
   isOpen: boolean;
@@ -13,6 +14,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
   const [patients, setPatients] = useState<Patient[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [doctorId, setDoctorId] = useState('');
   const [formData, setFormData] = useState({
     patientId: '',
     date: '',
@@ -45,6 +47,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
         type: formData.type,
         reason: formData.reason,
         notes: formData.notes,
+        doctor_id: doctorId || undefined,
       });
       setFormData({ patientId: '', date: '', time: '', type: 'presencial', reason: '', notes: '' });
       onCreated?.();
@@ -56,11 +59,11 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div className="modal-backdrop">
+      <div className="modal-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-xl border-b border-white/80 p-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">Nueva Cita</h2>
+            <h2 className="text-2xl font-medium text-slate-900">Nueva Cita</h2>
             <p className="text-sm text-slate-500 mt-1">Programar una cita médica</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
@@ -69,6 +72,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          <DoctorSelect value={doctorId} onChange={setDoctorId} isOpen={isOpen} hint="Si lo dejas vacío, la cita queda con el doctor del paciente." />
           {error && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-xl">{error}</div>}
 
           <div>
@@ -80,7 +84,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
               value={formData.patientId}
               onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
               required
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             >
               <option value="">Seleccionar paciente</option>
               {patients.map((p) => (
@@ -102,7 +106,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                 required
-                className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                className="field"
               />
             </div>
 
@@ -116,7 +120,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
                 value={formData.time}
                 onChange={(e) => setFormData({ ...formData, time: e.target.value })}
                 required
-                className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                className="field"
               />
             </div>
           </div>
@@ -133,7 +137,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
                 className={`p-4 rounded-xl border-2 transition-all ${
                   formData.type === 'presencial'
                     ? 'border-blue-500 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 hover:border-slate-300'
+                    : 'border-white/80 hover:border-slate-300'
                 }`}
               >
                 <User className="w-5 h-5 mx-auto mb-2" />
@@ -145,7 +149,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
                 className={`p-4 rounded-xl border-2 transition-all ${
                   formData.type === 'teleconsulta'
                     ? 'border-green-500 bg-green-50 text-green-700'
-                    : 'border-slate-200 hover:border-slate-300'
+                    : 'border-white/80 hover:border-slate-300'
                 }`}
               >
                 <Video className="w-5 h-5 mx-auto mb-2" />
@@ -165,7 +169,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
               onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
               placeholder="Ej: Control general, Seguimiento, etc."
               required
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             />
           </div>
 
@@ -176,7 +180,7 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Información adicional sobre la cita..."
               rows={3}
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none"
+              className="field resize-none"
             />
           </div>
 
@@ -184,14 +188,14 @@ export function NewAppointmentModal({ isOpen, onClose, onCreated }: NewAppointme
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all"
+              className="flex-1 px-6 py-3 bg-white/70 border border-white text-slate-700 rounded-full font-medium hover:bg-white transition-all"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-green-500 text-white rounded-xl font-medium hover:shadow-lg transition-all disabled:opacity-50"
+              className="flex-1 px-6 py-3 bg-ink text-white rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all disabled:opacity-50"
             >
               {saving ? 'Creando...' : 'Crear Cita'}
             </button>
