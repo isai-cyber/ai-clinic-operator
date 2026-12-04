@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { api } from '../../lib/api';
 import { X, FileText, Tag, Save } from 'lucide-react';
 
 interface QuickNoteModalProps {
@@ -16,18 +17,27 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Nueva nota:', formData);
-    onClose();
+    try {
+      await api.post('/api/notes', {
+        title: formData.title,
+        content: formData.tags ? `${formData.content}\n\n#${formData.tags.split(',').map((t) => t.trim()).filter(Boolean).join(' #')}` : formData.content,
+        category: formData.category || 'general',
+      });
+      setFormData({ title: '', content: '', category: '', tags: '' });
+      onClose();
+    } catch (err) {
+      alert((err as Error).message);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div className="modal-backdrop">
+      <div className="modal-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-xl border-b border-white/80 p-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">Nueva Nota</h2>
+            <h2 className="text-2xl font-medium text-slate-900">Nueva Nota</h2>
             <p className="text-sm text-slate-500 mt-1">Crear una nota rápida del consultorio</p>
           </div>
           <button
@@ -50,7 +60,7 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Ej: Recordatorio de laboratorio"
               required
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             />
           </div>
 
@@ -61,7 +71,7 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
             <select
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             >
               <option value="">Seleccionar categoría</option>
               <option value="recordatorio">Recordatorio</option>
@@ -82,7 +92,7 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
               placeholder="Escribe aquí el contenido de tu nota..."
               required
               rows={8}
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none"
+              className="field resize-none"
             />
             <p className="text-xs text-slate-500 mt-2">
               {formData.content.length} caracteres
@@ -99,7 +109,7 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
               value={formData.tags}
               onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
               placeholder="Separar por comas: urgente, pendiente, revisar"
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             />
           </div>
 
@@ -113,13 +123,13 @@ export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all"
+              className="flex-1 px-6 py-3 bg-white/70 border border-white text-slate-700 rounded-full font-medium hover:bg-white transition-all"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl font-medium hover:shadow-lg transition-all flex items-center justify-center gap-2"
+              className="flex-1 px-6 py-3 bg-ink text-white rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all flex items-center justify-center gap-2"
             >
               <Save className="w-5 h-5" />
               Guardar Nota

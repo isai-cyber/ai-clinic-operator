@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../../lib/api';
 import { X, User, FileText, Plus, Trash2, Pill } from 'lucide-react';
 
 interface QuickPrescriptionModalProps {
@@ -20,6 +21,13 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
     { name: '', dosage: '', frequency: '', duration: '' }
   ]);
 
+  const [patients, setPatients] = useState<{ id: string; full_name: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) api.get('/api/patients').then(setPatients).catch(() => setPatients([]));
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const addMedication = () => {
@@ -36,18 +44,26 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
     setMedications(newMedications);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Nueva receta:', { patient, medications, instructions });
-    onClose();
+    setError(null);
+    try {
+      await api.post('/api/prescriptions', { patient_id: patient, medications, instructions });
+      setPatient('');
+      setInstructions('');
+      setMedications([{ name: '', dosage: '', frequency: '', duration: '' }]);
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div className="modal-backdrop">
+      <div className="modal-panel max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-xl border-b border-white/80 p-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">Receta Rápida</h2>
+            <h2 className="text-2xl font-medium text-slate-900">Receta Rápida</h2>
             <p className="text-sm text-slate-500 mt-1">Generar receta médica electrónica</p>
           </div>
           <button
@@ -59,6 +75,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
               <User className="w-4 h-4 inline mr-2" />
@@ -68,13 +85,14 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
               value={patient}
               onChange={(e) => setPatient(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="field"
             >
               <option value="">Seleccionar paciente</option>
-              <option value="maria">María González</option>
-              <option value="carlos">Carlos Rodríguez</option>
-              <option value="ana">Ana Martínez</option>
-              <option value="luis">Luis Fernández</option>
+              {patients.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.full_name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -87,7 +105,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
               <button
                 type="button"
                 onClick={addMedication}
-                className="flex items-center gap-2 px-3 py-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors text-sm font-medium"
+                className="flex items-center gap-2 px-3 py-2 bg-blue-100 text-accent rounded-lg hover:bg-blue-200 transition-colors text-sm font-medium"
               >
                 <Plus className="w-4 h-4" />
                 Agregar
@@ -96,7 +114,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
 
             <div className="space-y-4">
               {medications.map((med, index) => (
-                <div key={index} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div key={index} className="p-4 bg-white/50 rounded-xl border border-white/80 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-slate-700">Medicamento {index + 1}</span>
                     {medications.length > 1 && (
@@ -121,7 +139,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
                         onChange={(e) => updateMedication(index, 'name', e.target.value)}
                         placeholder="Ej: Amoxicilina"
                         required
-                        className="w-full px-3 py-2 bg-white rounded-lg border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm"
+                        className="w-full px-3 py-2 bg-white rounded-lg border border-white/80 focus:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all text-sm"
                       />
                     </div>
 
@@ -135,7 +153,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
                         onChange={(e) => updateMedication(index, 'dosage', e.target.value)}
                         placeholder="Ej: 500mg"
                         required
-                        className="w-full px-3 py-2 bg-white rounded-lg border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm"
+                        className="w-full px-3 py-2 bg-white rounded-lg border border-white/80 focus:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all text-sm"
                       />
                     </div>
 
@@ -147,7 +165,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
                         value={med.frequency}
                         onChange={(e) => updateMedication(index, 'frequency', e.target.value)}
                         required
-                        className="w-full px-3 py-2 bg-white rounded-lg border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm"
+                        className="w-full px-3 py-2 bg-white rounded-lg border border-white/80 focus:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all text-sm"
                       >
                         <option value="">Seleccionar</option>
                         <option value="cada 4 horas">Cada 4 horas</option>
@@ -170,7 +188,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
                         onChange={(e) => updateMedication(index, 'duration', e.target.value)}
                         placeholder="Ej: 7 días, 2 semanas"
                         required
-                        className="w-full px-3 py-2 bg-white rounded-lg border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all text-sm"
+                        className="w-full px-3 py-2 bg-white rounded-lg border border-white/80 focus:border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all text-sm"
                       />
                     </div>
                   </div>
@@ -189,7 +207,7 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
               onChange={(e) => setInstructions(e.target.value)}
               placeholder="Indicaciones adicionales para el paciente..."
               rows={4}
-              className="w-full px-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none"
+              className="field resize-none"
             />
           </div>
 
@@ -203,13 +221,13 @@ export function QuickPrescriptionModal({ isOpen, onClose }: QuickPrescriptionMod
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all"
+              className="flex-1 px-6 py-3 bg-white/70 border border-white text-slate-700 rounded-full font-medium hover:bg-white transition-all"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-xl font-medium hover:shadow-lg transition-all"
+              className="flex-1 px-6 py-3 bg-ink text-white rounded-full font-medium hover:bg-ink-soft hover:shadow-float transition-all"
             >
               Generar Receta
             </button>

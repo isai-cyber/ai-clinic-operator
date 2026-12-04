@@ -18,13 +18,33 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
-async function request(path: string, options: RequestInit = {}) {
+/** Clínica (tenant) activa. Se envía en cada petición como `X-Organization-Id`. */
+const ORG_KEY = 'drmedical_org';
+
+export function getOrgId() {
+  return localStorage.getItem(ORG_KEY);
+}
+
+export function setOrgId(id: string | null) {
+  if (id) localStorage.setItem(ORG_KEY, id);
+  else localStorage.removeItem(ORG_KEY);
+}
+
+function authHeaders(): Record<string, string> {
   const token = getToken();
+  const org = getOrgId();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(org ? { 'X-Organization-Id': org } : {}),
+  };
+}
+
+async function request(path: string, options: RequestInit = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...authHeaders(),
       ...options.headers,
     },
   });
@@ -42,6 +62,7 @@ export const api = {
     request(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
   patch: (path: string, body?: unknown) =>
     request(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
+  delete: (path: string) => request(path, { method: 'DELETE' }),
 };
 
 /**
@@ -57,9 +78,8 @@ export function streamEvents(
 
   (async () => {
     try {
-      const token = getToken();
       const res = await fetch(`${API_URL}${path}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: authHeaders(),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) throw new Error('No se pudo conectar con el asistente');

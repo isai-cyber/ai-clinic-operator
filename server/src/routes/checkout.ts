@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { PLAN_SEATS } from '../lib/tenancy.js';
+import { requireTenant, requireRole, type AuthedRequest } from '../middleware/auth.js';
 
 export const checkoutRouter = Router();
 
@@ -12,7 +13,7 @@ const PRICES: Record<string, { amount: number; name: string }> = {
   yearly: { amount: 8700, name: 'DrMedicalSoft Pro - Anual' },
 };
 
-checkoutRouter.post('/create-session', requireAuth, async (req: AuthedRequest, res) => {
+checkoutRouter.post('/create-session', requireTenant, requireRole('owner', 'admin'), async (req: AuthedRequest, res) => {
   const { plan } = req.body as { plan?: string };
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
@@ -38,9 +39,10 @@ checkoutRouter.post('/create-session', requireAuth, async (req: AuthedRequest, r
     params.append('mode', 'payment');
     params.append('success_url', `${origin}/?session_id={CHECKOUT_SESSION_ID}&plan=${plan}`);
     params.append('cancel_url', `${origin}/`);
-    params.append('client_reference_id', req.userId!);
+    params.append('client_reference_id', req.orgId!);
     params.append('customer_email', email);
     params.append('metadata[user_id]', req.userId!);
+    params.append('metadata[organization_id]', req.orgId!);
     params.append('metadata[plan]', plan);
     params.append('metadata[amount]', String(selected.amount));
 
@@ -68,7 +70,7 @@ checkoutRouter.post('/create-session', requireAuth, async (req: AuthedRequest, r
   }
 });
 
-checkoutRouter.post('/verify-session', requireAuth, async (req: AuthedRequest, res) => {
+checkoutRouter.post('/verify-session', requireTenant, requireRole('owner', 'admin'), async (req: AuthedRequest, res) => {
   const { sessionId, plan } = req.body as { sessionId?: string; plan?: string };
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
@@ -87,6 +89,7 @@ checkoutRouter.post('/verify-session', requireAuth, async (req: AuthedRequest, r
       error?: { message?: string };
       payment_status?: string;
       customer?: string;
+      client_reference_id?: string;
     };
 
     if (session.error) {
@@ -95,8 +98,12 @@ checkoutRouter.post('/verify-session', requireAuth, async (req: AuthedRequest, r
     if (session.payment_status !== 'paid') {
       throw new Error('Payment not completed');
     }
+    // La sesión de pago debe pertenecer a la clínica activa (evita reutilizar el pago de otra clínica).
+    if (session.client_reference_id && session.client_reference_id !== req.orgId) {
+      throw new Error('Este pago pertenece a otra clínica');
+    }
 
-    const existing = await pool.query('SELECT plan FROM subscriptions WHERE user_id = $1', [req.userId]);
+    const existing = await pool.query('SELECT plan FROM subscriptions WHERE organization_id = $1', [req.orgId]);
     const isRenewal = existing.rows[0]?.plan === plan;
     const renewalSuffix = isRenewal ? `-R${Date.now()}` : '';
     const amount = plan === 'monthly' ? 10 : 87;
@@ -106,9 +113,11 @@ checkoutRouter.post('/verify-session', requireAuth, async (req: AuthedRequest, r
     periodEnd.setDate(periodEnd.getDate() + (plan === 'monthly' ? 30 : 365));
 
     await pool.query(
-      `INSERT INTO subscriptions (user_id, plan, status, stripe_customer_id, stripe_subscription_id, stripe_price_id, current_period_start, current_period_end, updated_at)
-       VALUES ($1, $2, 'active', $3, $4, $5, $6, $7, now())
-       ON CONFLICT (user_id) DO UPDATE SET
+      `INSERT INTO subscriptions (user_id, organization_id, plan, status, stripe_customer_id, stripe_subscription_id, stripe_price_id, current_period_start, current_period_end, seats, updated_at)
+       VALUES ($1, $8, $2, 'active', $3, $4, $5, $6, $7, $9, now())
+       ON CONFLICT (organization_id) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
+         seats = EXCLUDED.seats,
          plan = EXCLUDED.plan,
          status = 'active',
          stripe_customer_id = EXCLUDED.stripe_customer_id,
@@ -117,7 +126,7 @@ checkoutRouter.post('/verify-session', requireAuth, async (req: AuthedRequest, r
          current_period_start = EXCLUDED.current_period_start,
          current_period_end = EXCLUDED.current_period_end,
          updated_at = now()`,
-      [req.userId, plan, session.customer || '', sessionId, plan, now.toISOString(), periodEnd.toISOString()]
+      [req.userId, plan, session.customer || '', sessionId, plan, now.toISOString(), periodEnd.toISOString(), req.orgId, PLAN_SEATS[plan]]
     );
 
     const conversionId = `${sessionId}${renewalSuffix}`;

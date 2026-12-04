@@ -33,11 +33,11 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        <div className="bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div className="modal-backdrop">
+      <div className="modal-panel max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="bg-white border-b border-white/80 p-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-800">Todos los Pacientes</h2>
+            <h2 className="text-2xl font-medium text-slate-900">Todos los Pacientes</h2>
             <p className="text-sm text-slate-500 mt-1">{filteredPatients.length} pacientes registrados</p>
           </div>
           <button
@@ -48,7 +48,7 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
           </button>
         </div>
 
-        <div className="p-6 border-b border-slate-200">
+        <div className="p-6 border-b border-white/80">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
@@ -56,7 +56,7 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
               placeholder="Buscar pacientes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+              className="w-full pl-12 pr-4 py-3 field"
             />
           </div>
         </div>
@@ -66,9 +66,9 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
             {filteredPatients.map((patient, index) => (
               <div
                 key={index}
-                className="flex items-center gap-4 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all cursor-pointer"
+                className="flex items-center gap-4 p-4 rounded-xl border border-white/80 hover:border-blue-300 hover:bg-blue-50/50 transition-all cursor-pointer"
               >
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-green-100 rounded-full flex items-center justify-center text-blue-600 font-semibold">
+                <div className="w-12 h-12 bg-gradient-to-br from-indigo-100 to-pink-100 rounded-full flex items-center justify-center text-accent font-semibold">
                   {patient.name.split(' ').map(n => n[0]).join('')}
                 </div>
 
@@ -95,7 +95,7 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
                   </div>
                 </div>
 
-                <button className="px-4 py-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors text-sm font-medium">
+                <button className="px-4 py-2 bg-blue-100 text-accent rounded-lg hover:bg-blue-200 transition-colors text-sm font-medium">
                   Ver Detalles
                 </button>
               </div>
@@ -103,10 +103,10 @@ export function AllPatientsModal({ isOpen, onClose }: AllPatientsModalProps) {
           </div>
         </div>
 
-        <div className="border-t border-slate-200 p-6 bg-slate-50">
+        <div className="border-t border-white/80 p-6 bg-white/50">
           <button
             onClick={onClose}
-            className="w-full px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-medium hover:bg-slate-300 transition-all"
+            className="w-full px-6 py-3 bg-slate-200 text-slate-700 rounded-full font-medium hover:bg-slate-300 transition-all"
           >
             Cerrar
           </button>

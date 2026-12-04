@@ -1,27 +1,29 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
-import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
+import { requireTenant, requireFeature, scope, type AuthedRequest } from '../middleware/auth.js';
+import { getOrgSubscription } from '../lib/tenancy.js';
 
 export const analyticsRouter = Router();
 
-analyticsRouter.get('/patients-appointments', requireAuth, async (req: AuthedRequest, res) => {
+analyticsRouter.get('/patients-appointments', requireTenant, requireFeature('analytics'), async (req: AuthedRequest, res) => {
+  const s = scope(req);
   try {
     const [patientsByMonth, appointmentsByMonth, statusDistribution] = await Promise.all([
       pool.query(
         `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, count(*) AS count
-         FROM patients WHERE user_id = $1
+         FROM patients WHERE ${s.where}
          GROUP BY 1 ORDER BY 1`,
-        [req.userId]
+        s.params
       ),
       pool.query(
         `SELECT to_char(date_trunc('month', appointment_date), 'YYYY-MM') AS month, status, count(*) AS count
-         FROM appointments WHERE user_id = $1
+         FROM appointments WHERE ${s.where}
          GROUP BY 1, 2 ORDER BY 1`,
-        [req.userId]
+        s.params
       ),
       pool.query(
-        `SELECT status, count(*) AS count FROM appointments WHERE user_id = $1 GROUP BY status`,
-        [req.userId]
+        `SELECT status, count(*) AS count FROM appointments WHERE ${s.where} GROUP BY status`,
+        s.params
       ),
     ]);
 
@@ -39,27 +41,16 @@ analyticsRouter.get('/patients-appointments', requireAuth, async (req: AuthedReq
   }
 });
 
-analyticsRouter.get('/subscription', requireAuth, async (req: AuthedRequest, res) => {
+analyticsRouter.get('/subscription', requireTenant, requireFeature('analytics'), async (req: AuthedRequest, res) => {
   try {
-    const result = await pool.query('SELECT * FROM subscriptions WHERE user_id = $1', [req.userId]);
-    const sub = result.rows[0];
-
-    if (!sub) {
-      return res.json({ plan: 'free', status: 'inactive', current_period_start: null, current_period_end: null });
-    }
-
-    res.json({
-      plan: sub.plan,
-      status: sub.status,
-      current_period_start: sub.current_period_start,
-      current_period_end: sub.current_period_end,
-    });
+    res.json(await getOrgSubscription(req.orgId!));
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
 });
 
-analyticsRouter.get('/demographics', requireAuth, async (req: AuthedRequest, res) => {
+analyticsRouter.get('/demographics', requireTenant, requireFeature('analytics'), async (req: AuthedRequest, res) => {
+  const s = scope(req);
   try {
     const [ageBuckets, byGender, byBloodType, topConditions] = await Promise.all([
       pool.query(
@@ -72,26 +63,26 @@ analyticsRouter.get('/demographics', requireAuth, async (req: AuthedRequest, res
              ELSE '60+'
            END AS bucket,
            count(*) AS count
-         FROM patients WHERE user_id = $1
+         FROM patients WHERE ${s.where}
          GROUP BY 1`,
-        [req.userId]
+        s.params
       ),
       pool.query(
         `SELECT coalesce(gender, 'No especificado') AS gender, count(*) AS count
-         FROM patients WHERE user_id = $1 GROUP BY 1`,
-        [req.userId]
+         FROM patients WHERE ${s.where} GROUP BY 1`,
+        s.params
       ),
       pool.query(
         `SELECT coalesce(blood_type, 'No especificado') AS blood_type, count(*) AS count
-         FROM patients WHERE user_id = $1 GROUP BY 1`,
-        [req.userId]
+         FROM patients WHERE ${s.where} GROUP BY 1`,
+        s.params
       ),
       pool.query(
         `SELECT c AS condition, count(*) AS count
          FROM patients, unnest(chronic_conditions) AS c
-         WHERE user_id = $1
+         WHERE ${s.where}
          GROUP BY 1 ORDER BY count(*) DESC LIMIT 10`,
-        [req.userId]
+        s.params
       ),
     ]);
 
