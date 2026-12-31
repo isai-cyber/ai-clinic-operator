@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { requireAuth, requireTenant, requireRole, requireFeature, type AuthedRequest } from '../middleware/auth.js';
 import { createOrganization, seatUsage } from '../lib/tenancy.js';
+import { mailEnabled, sendInvitationEmail } from '../lib/mailer.js';
+
+const ROLE_LABELS: Record<string, string> = { admin: 'administrador', doctor: 'médico', assistant: 'asistente' };
 
 export const organizationsRouter = Router();
 export const teamRouter = Router();
@@ -110,7 +113,20 @@ teamRouter.post('/invitations', requireTenant, requireFeature('team'), requireRo
        RETURNING id, email, role, token, expires_at, created_at`,
       [req.orgId, normalized, role, req.userId]
     );
-    res.json(result.rows[0]);
+    const invitation = result.rows[0];
+
+    let emailSent = false;
+    if (mailEnabled()) {
+      const meta = await pool.query(
+        `SELECT o.name AS org_name, COALESCE(p.full_name, u.email) AS inviter
+         FROM organizations o, users u LEFT JOIN profiles p ON p.id = u.id
+         WHERE o.id = $1 AND u.id = $2`,
+        [req.orgId, req.userId]
+      );
+      const { org_name, inviter } = meta.rows[0] || {};
+      emailSent = await sendInvitationEmail(normalized, invitation.token, org_name || 'tu clínica', inviter || 'Tu equipo', ROLE_LABELS[role] || role);
+    }
+    res.json({ ...invitation, email_sent: emailSent });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

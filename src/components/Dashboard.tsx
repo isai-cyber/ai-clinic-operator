@@ -7,7 +7,6 @@ import {
   Plus,
   Pill,
   StickyNote,
-  Mic,
   Sparkles,
   ArrowUpRight,
   Video,
@@ -23,6 +22,7 @@ import { QuickPrescriptionModal } from './modals/QuickPrescriptionModal';
 import { QuickNoteModal } from './modals/QuickNoteModal';
 import { AllPatientsModal } from './modals/AllPatientsModal';
 import { AlertDetailsModal } from './modals/AlertDetailsModal';
+import { VoiceTranscriber } from './VoiceTranscriber';
 
 interface DashboardData {
   patientCount: number;
@@ -51,8 +51,6 @@ const STATUS_COLORS: Record<string, string> = {
   cancelada: '#d4d0de',
 };
 
-const WAVE = [6, 14, 9, 22, 12, 28, 16, 10, 24, 8, 18, 30, 12, 20, 9, 26, 14, 7, 19, 11, 25, 9, 15, 6];
-
 export function Dashboard({ onNavigate }: SectionProps) {
   const { user, profile, canManage, hasFeature, role } = useAuth();
   const [scopeFilter, setScopeFilter] = useState<'all' | 'me'>('all');
@@ -60,6 +58,7 @@ export function Dashboard({ onNavigate }: SectionProps) {
   const [showNewPatient, setShowNewPatient] = useState(false);
   const [showQuickPrescription, setShowQuickPrescription] = useState(false);
   const [showQuickNote, setShowQuickNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
   const [showAllPatients, setShowAllPatients] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState<DashboardData['alerts'][number] | null>(null);
   const [data, setData] = useState<DashboardData | null>(null);
@@ -165,23 +164,20 @@ export function Dashboard({ onNavigate }: SectionProps) {
                 </button>
               ))}
             </div>
-            {hasFeature('ai_assistant') && (
-              <div className="mt-6 flex items-center justify-center gap-[3px]">
-                {WAVE.slice(0, 11).map((h, i) => (
-                  <span key={i} className="w-[3px] rounded-full bg-apricot" style={{ height: h }} />
-                ))}
-                <button
-                  onClick={() => onNavigate('Asistente IA')}
-                  className="mx-2 w-12 h-12 rounded-full bg-ink text-white flex items-center justify-center shadow-float hover:scale-105 transition"
-                  aria-label="Hablar con el asistente"
-                >
-                  <Mic className="w-5 h-5" />
-                </button>
-                {WAVE.slice(11, 22).map((h, i) => (
-                  <span key={i} className="w-[3px] rounded-full bg-apricot" style={{ height: h }} />
-                ))}
-              </div>
-            )}
+            <VoiceTranscriber
+              onSaveNote={(t) => {
+                setNoteDraft(t);
+                setShowQuickNote(true);
+              }}
+              onSendToAssistant={
+                hasFeature('ai_assistant')
+                  ? (t) => {
+                      sessionStorage.setItem('assistant_draft', t);
+                      onNavigate('Asistente IA');
+                    }
+                  : undefined
+              }
+            />
             <p className="text-center text-xs text-slate-400 mt-3">
               {profile?.specialty || 'Tu práctica'} · tus conversaciones son privadas
             </p>
@@ -435,7 +431,14 @@ export function Dashboard({ onNavigate }: SectionProps) {
       <NewAppointmentModal isOpen={showNewAppointment} onClose={() => setShowNewAppointment(false)} onCreated={loadDashboardData} />
       <NewPatientModal isOpen={showNewPatient} onClose={() => setShowNewPatient(false)} onCreated={loadDashboardData} />
       <QuickPrescriptionModal isOpen={showQuickPrescription} onClose={() => setShowQuickPrescription(false)} />
-      <QuickNoteModal isOpen={showQuickNote} onClose={() => setShowQuickNote(false)} />
+      <QuickNoteModal
+        isOpen={showQuickNote}
+        initialContent={noteDraft}
+        onClose={() => {
+          setShowQuickNote(false);
+          setNoteDraft('');
+        }}
+      />
       <AllPatientsModal isOpen={showAllPatients} onClose={() => setShowAllPatients(false)} />
       <AlertDetailsModal isOpen={!!selectedAlert} onClose={() => setSelectedAlert(null)} alert={selectedAlert} />
     </div>

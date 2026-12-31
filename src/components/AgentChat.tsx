@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api, streamEvents } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useDictation } from '../lib/useDictation';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -70,15 +71,6 @@ const TILES = [
   },
 ] as const;
 
-type SpeechRecognitionLike = {
-  lang: string;
-  interimResults: boolean;
-  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-  onend: () => void;
-  start: () => void;
-  stop: () => void;
-};
-
 function dayLabel(date: Date) {
   const today = new Date();
   const yesterday = new Date();
@@ -94,14 +86,14 @@ export function AgentChat() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
+  const dictation = useDictation();
+  const listening = dictation.listening;
   const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const messageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const firstName = (profile?.full_name || 'Doctor').replace(/^(Dr\.|Dra\.)\s*/i, '').split(' ')[0];
   const initials = (profile?.full_name || 'D')
@@ -187,33 +179,38 @@ export function AgentChat() {
     setSending(false);
   }
 
+  // Mientras se dicta, el texto reconocido va llenando el campo de mensaje.
+  useEffect(() => {
+    if (listening) setInput(dictation.interim ? `${dictation.text} ${dictation.interim}`.trim() : dictation.text);
+  }, [listening, dictation.text, dictation.interim]);
+
+  useEffect(() => {
+    if (dictation.error) setNotice(dictation.error);
+  }, [dictation.error]);
+
+  // Texto transcrito desde la tarjeta del inicio.
+  useEffect(() => {
+    const draft = sessionStorage.getItem('assistant_draft');
+    if (!draft) return;
+    sessionStorage.removeItem('assistant_draft');
+    setInput(draft);
+    inputRef.current?.focus();
+  }, []);
+
   function toggleVoice() {
-    const w = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) {
-      setNotice('Tu navegador no soporta dictado por voz. Prueba con Chrome o Safari.');
+    if (!dictation.supported) {
+      // Sin reconocimiento en el navegador: el dictado del teclado del celular escribe en el campo.
+      inputRef.current?.focus();
+      setNotice('Toca el micrófono de tu teclado para dictar tu mensaje.');
       return;
     }
     if (listening) {
-      recognitionRef.current?.stop();
+      dictation.stop();
       return;
     }
-    const rec = new Ctor();
-    rec.lang = 'es-MX';
-    rec.interimResults = true;
-    rec.onresult = (e) => {
-      const transcript = Array.from(e.results)
-        .map((r) => r[0].transcript)
-        .join('');
-      setInput(transcript);
-    };
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    setListening(true);
-    rec.start();
+    setNotice(null);
+    dictation.setText(input);
+    dictation.start();
   }
 
   function applyTile(tile: (typeof TILES)[number]) {

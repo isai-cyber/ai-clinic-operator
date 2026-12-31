@@ -8,6 +8,7 @@ interface User {
   id: string;
   email: string;
   is_superadmin?: boolean;
+  email_verified_at?: string | null;
 }
 
 interface Profile {
@@ -34,6 +35,9 @@ interface Subscription {
   status: 'active' | 'inactive' | 'canceled' | 'past_due' | 'trialing';
   current_period_end?: string;
   seats?: number;
+  /** Cancelada: sigue activa hasta current_period_end y no se renueva. */
+  cancel_at_period_end?: boolean;
+  can_cancel?: boolean;
 }
 
 interface SignUpInput {

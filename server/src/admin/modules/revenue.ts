@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../../db/pool.js';
+import { PLAN_PRICES } from '../../lib/tenancy.js';
 import type { AdminModule } from '../types.js';
 
 const router = Router();
@@ -30,8 +31,8 @@ router.get('/', async (_req, res) => {
       active: active.filter((s) => s.plan === plan).length,
     }));
     res.json({
-      mrr: Math.round((byPlan[0].active * 10 + byPlan[1].active * (87 / 12)) * 100) / 100,
-      arr: Math.round((byPlan[0].active * 10 * 12 + byPlan[1].active * 87) * 100) / 100,
+      mrr: Math.round((byPlan[0].active * PLAN_PRICES.monthly + byPlan[1].active * (PLAN_PRICES.yearly / 12)) * 100) / 100,
+      arr: Math.round((byPlan[0].active * PLAN_PRICES.monthly * 12 + byPlan[1].active * PLAN_PRICES.yearly) * 100) / 100,
       byPlan,
       expiringSoon: expiring.rows,
       subscriptions: subs.rows,

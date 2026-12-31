@@ -1,19 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { X, FileText, Tag, Save } from 'lucide-react';
 
 interface QuickNoteModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Texto inicial (por ejemplo, una transcripción por voz). */
+  initialContent?: string;
 }
 
-export function QuickNoteModal({ isOpen, onClose }: QuickNoteModalProps) {
+export function QuickNoteModal({ isOpen, onClose, initialContent }: QuickNoteModalProps) {
   const [formData, setFormData] = useState({
     title: '',
     content: '',
     category: '',
     tags: ''
   });
+
+  useEffect(() => {
+    if (isOpen && initialContent) {
+      setFormData((f) => ({ ...f, title: f.title || 'Nota de voz', content: initialContent }));
+    }
+  }, [isOpen, initialContent]);
 
   if (!isOpen) return null;
 

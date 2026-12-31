@@ -55,6 +55,7 @@ export function Team() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -72,8 +73,14 @@ export function Team() {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setInviteNotice(null);
     try {
-      const inv: Invitation = await api.post('/api/team/invitations', { email, role });
+      const inv: Invitation & { email_sent?: boolean } = await api.post('/api/team/invitations', { email, role });
+      setInviteNotice(
+        inv.email_sent
+          ? `Invitación enviada por correo a ${inv.email}. El enlace también se copió al portapapeles.`
+          : 'No se pudo enviar el correo; el enlace se copió al portapapeles para que lo compartas.'
+      );
       setEmail('');
       await load();
       await copy(inv.token);
@@ -291,11 +298,12 @@ export function Team() {
               {ROLE_HELP[role]}
             </p>
             {error && <p className="text-xs text-red-600">{error}</p>}
+            {inviteNotice && <p className="text-xs text-emerald-700">{inviteNotice}</p>}
             <button disabled={busy} className="btn-ink w-full py-3">
-              Generar enlace de invitación
+              Enviar invitación
               <ArrowUpRight className="w-4 h-4" />
             </button>
-            <p className="text-[11px] text-slate-400 text-center">El enlace se copia al portapapeles. Vence en 7 días.</p>
+            <p className="text-[11px] text-slate-400 text-center">Se envía por correo y el enlace se copia al portapapeles. Vence en 7 días.</p>
           </form>
         ) : (
           <div className="card p-5">

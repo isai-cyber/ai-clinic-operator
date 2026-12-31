@@ -5,6 +5,13 @@ import { pool } from '../db/pool.js';
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
 import { createOrganization, getOrgSubscription } from '../lib/tenancy.js';
 import { resolveFeatures } from '../lib/modules.js';
+import {
+  consumeEmailToken,
+  mailEnabled,
+  sendPasswordChangedEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from '../lib/mailer.js';
 
 export const authRouter = Router();
 
@@ -94,6 +101,14 @@ authRouter.post('/register', async (req, res) => {
     }
     await client.query('COMMIT');
 
+    // Correo de bienvenida + verificación (no bloquea el registro si el SMTP falla).
+    // Quien llega por invitación ya demostró que controla su correo.
+    if (invitation) {
+      await pool.query('UPDATE users SET email_verified_at = now() WHERE id = $1', [userId]);
+    } else {
+      sendVerificationEmail(userId, normalizedEmail, fullName).catch(() => {});
+    }
+
     res.json({ token: signToken(userId), organizationId });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -135,7 +150,7 @@ authRouter.get('/me', requireAuth, async (req: AuthedRequest, res) => {
   try {
     const [profileResult, userResult, orgsResult] = await Promise.all([
       pool.query('SELECT * FROM profiles WHERE id = $1', [req.userId]),
-      pool.query('SELECT id, email, is_superadmin, disabled_at FROM users WHERE id = $1', [req.userId]),
+      pool.query('SELECT id, email, is_superadmin, disabled_at, email_verified_at FROM users WHERE id = $1', [req.userId]),
       pool.query(
         `SELECT o.id, o.name, o.status, o.features, m.role,
                 (SELECT count(*) FROM memberships mm WHERE mm.organization_id = o.id)::int AS member_count
@@ -163,6 +178,82 @@ authRouter.get('/me', requireAuth, async (req: AuthedRequest, res) => {
       role: organization?.role ?? null,
       subscription,
     });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+/** Confirma el correo con el token del enlace enviado al registrarse. */
+authRouter.post('/verify-email', async (req, res) => {
+  const { token } = req.body as { token?: string };
+  if (!token) return res.status(400).json({ error: 'token requerido' });
+  try {
+    const userId = await consumeEmailToken(token, 'verify_email');
+    if (!userId) return res.status(400).json({ error: 'El enlace de verificación no es válido o ya expiró' });
+    await pool.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1', [userId]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+/** Reenvía el correo de verificación al usuario con sesión. */
+authRouter.post('/resend-verification', requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.email, u.email_verified_at, p.full_name FROM users u LEFT JOIN profiles p ON p.id = u.id WHERE u.id = $1`,
+      [req.userId]
+    );
+    const user = result.rows[0];
+    if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+    if (user.email_verified_at) return res.json({ success: true, alreadyVerified: true });
+    if (!mailEnabled()) return res.status(503).json({ error: 'El envío de correos no está configurado' });
+    const sent = await sendVerificationEmail(req.userId!, user.email, user.full_name || user.email);
+    if (!sent) return res.status(502).json({ error: 'No se pudo enviar el correo. Intenta más tarde.' });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+/** Solicita un enlace para restablecer la contraseña. Siempre responde igual para no revelar qué correos existen. */
+authRouter.post('/forgot-password', async (req, res) => {
+  const { email } = req.body as { email?: string };
+  if (!email) return res.status(400).json({ error: 'email requerido' });
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.email, u.disabled_at, p.full_name FROM users u LEFT JOIN profiles p ON p.id = u.id
+       WHERE lower(u.email) = $1`,
+      [email.trim().toLowerCase()]
+    );
+    const user = result.rows[0];
+    if (user && !user.disabled_at) {
+      sendPasswordResetEmail(user.id, user.email, user.full_name || user.email).catch(() => {});
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+/** Cambia la contraseña usando el token del correo de recuperación. */
+authRouter.post('/reset-password', async (req, res) => {
+  const { token, password } = req.body as { token?: string; password?: string };
+  if (!token || !password) return res.status(400).json({ error: 'token y password son requeridos' });
+  if (password.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
+  try {
+    const userId = await consumeEmailToken(token, 'reset_password');
+    if (!userId) return res.status(400).json({ error: 'El enlace no es válido o ya expiró. Solicita uno nuevo.' });
+    const passwordHash = await bcrypt.hash(password, 10);
+    // Abrir el enlace del correo también demuestra que el correo es suyo.
+    const result = await pool.query(
+      `UPDATE users SET password_hash = $2, email_verified_at = COALESCE(email_verified_at, now())
+       WHERE id = $1 RETURNING email, (SELECT full_name FROM profiles WHERE id = $1) AS full_name`,
+      [userId, passwordHash]
+    );
+    const user = result.rows[0];
+    if (user) sendPasswordChangedEmail(user.email, user.full_name || user.email).catch(() => {});
+    res.json({ success: true });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

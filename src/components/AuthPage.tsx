@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, ArrowUp, Users, CalendarDays, ShieldCheck, Building2, Mail } from 'lucide-react';
+import { Sparkles, ArrowUp, Users, CalendarDays, ShieldCheck, Building2, Mail, ArrowLeft, KeyRound } from 'lucide-react';
 import { useAuth, ROLE_LABELS, type Role } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 
@@ -9,10 +9,15 @@ interface InvitePreview {
   organization_name: string;
 }
 
-export function AuthPage() {
+export function AuthPage({ onBack }: { onBack?: () => void }) {
   const { signIn, signUp } = useAuth();
-  const inviteToken = new URLSearchParams(window.location.search).get('invite');
-  const [mode, setMode] = useState<'login' | 'register'>(inviteToken ? 'register' : 'login');
+  const params = new URLSearchParams(window.location.search);
+  const inviteToken = params.get('invite');
+  const [resetToken] = useState(() => params.get('reset'));
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+    resetToken ? 'reset' : inviteToken || params.get('modo') === 'registro' ? 'register' : 'login'
+  );
+  const [notice, setNotice] = useState<string | null>(null);
   const [invite, setInvite] = useState<InvitePreview | null>(null);
   const [form, setForm] = useState({ email: '', password: '', fullName: '', specialty: 'Medicina General', clinicName: '' });
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +38,25 @@ export function AuthPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setNotice(null);
+    if (mode === 'forgot' || mode === 'reset') {
+      try {
+        if (mode === 'forgot') {
+          await api.post('/api/auth/forgot-password', { email: form.email });
+          setNotice('Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña. Revisa tu bandeja (y spam).');
+        } else {
+          await api.post('/api/auth/reset-password', { token: resetToken, password: form.password });
+          window.history.replaceState({}, '', window.location.pathname);
+          setForm((f) => ({ ...f, password: '' }));
+          setMode('login');
+          setNotice('Contraseña actualizada. Ya puedes iniciar sesión.');
+        }
+      } catch (err) {
+        setError((err as Error).message);
+      }
+      setLoading(false);
+      return;
+    }
     const result =
       mode === 'login'
         ? await signIn(form.email, form.password)
@@ -84,12 +108,27 @@ export function AuthPage() {
         {/* Formulario */}
         <section className="glass-strong rounded-[40px] p-6 sm:p-10 flex flex-col justify-center">
           <div className="max-w-sm w-full mx-auto">
+            {onBack && (
+              <button type="button" onClick={onBack} className="mb-6 flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
+                <ArrowLeft className="w-4 h-4" /> Volver al inicio
+              </button>
+            )}
             <div className="lg:hidden icon-btn mb-6">
               <Sparkles className="w-4 h-4" />
             </div>
-            <p className="text-2xl font-light text-slate-600">{mode === 'login' ? '¡Hola de nuevo!' : 'Bienvenido'}</p>
+            <p className="text-2xl font-light text-slate-600">
+              {mode === 'login' ? '¡Hola de nuevo!' : mode === 'register' ? 'Bienvenido' : 'Recupera tu acceso'}
+            </p>
             <h2 className="text-3xl font-semibold text-slate-900 mb-6">
-              {mode === 'login' ? 'Inicia sesión' : invite ? 'Únete a tu equipo' : 'Crea tu clínica'}
+              {mode === 'login'
+                ? 'Inicia sesión'
+                : mode === 'forgot'
+                  ? '¿Olvidaste tu contraseña?'
+                  : mode === 'reset'
+                    ? 'Nueva contraseña'
+                    : invite
+                      ? 'Únete a tu equipo'
+                      : 'Crea tu clínica'}
             </h2>
 
             {invite && (
@@ -104,6 +143,20 @@ export function AuthPage() {
               </div>
             )}
 
+            {(mode === 'forgot' || mode === 'reset') && (
+              <div className="mb-5 flex items-center gap-3 rounded-3xl bg-white/80 border border-white p-3">
+                <span className="w-10 h-10 shrink-0 rounded-full bg-ink text-white flex items-center justify-center">
+                  <KeyRound className="w-4 h-4" />
+                </span>
+                <p className="text-sm text-slate-600">
+                  {mode === 'forgot'
+                    ? 'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.'
+                    : 'Escribe tu nueva contraseña (mínimo 8 caracteres).'}
+                </p>
+              </div>
+            )}
+
+            {(mode === 'login' || mode === 'register') && (
             <div className="flex gap-1 rounded-full bg-white/70 border border-white p-1 mb-6">
               {(['login', 'register'] as const).map((m) => (
                 <button
@@ -112,6 +165,7 @@ export function AuthPage() {
                   onClick={() => {
                     setMode(m);
                     setError(null);
+                    setNotice(null);
                   }}
                   className={`flex-1 rounded-full py-2 text-sm transition ${mode === m ? 'bg-ink text-white' : 'text-slate-600'}`}
                 >
@@ -119,6 +173,7 @@ export function AuthPage() {
                 </button>
               ))}
             </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-3">
               {mode === 'register' && (
@@ -149,6 +204,7 @@ export function AuthPage() {
                   )}
                 </>
               )}
+              {mode !== 'reset' && (
               <input
                 required
                 type="email"
@@ -158,27 +214,66 @@ export function AuthPage() {
                 readOnly={!!invite && mode === 'register'}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
+              )}
+              {mode !== 'forgot' && (
               <input
                 required
                 type="password"
-                minLength={mode === 'register' ? 8 : undefined}
+                minLength={mode === 'register' || mode === 'reset' ? 8 : undefined}
                 className="field"
-                placeholder={mode === 'register' ? 'Contraseña (mín. 8 caracteres)' : 'Contraseña'}
+                placeholder={
+                  mode === 'register' ? 'Contraseña (mín. 8 caracteres)' : mode === 'reset' ? 'Nueva contraseña (mín. 8 caracteres)' : 'Contraseña'
+                }
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
+              )}
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="text-sm text-slate-500 hover:text-slate-900 px-1"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              )}
               {error && <p className="text-sm text-red-600 px-1">{error}</p>}
+              {notice && <p className="text-sm text-emerald-700 px-1">{notice}</p>}
               <button disabled={loading} className="btn-ink w-full py-3.5 mt-2">
                 {loading ? (
                   <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
-                    {mode === 'login' ? 'Entrar' : 'Crear cuenta'}
+                    {mode === 'login'
+                      ? 'Entrar'
+                      : mode === 'register'
+                        ? 'Crear cuenta'
+                        : mode === 'forgot'
+                          ? 'Enviar enlace'
+                          : 'Guardar contraseña'}
                     <ArrowUp className="w-4 h-4 rotate-45" />
                   </>
                 )}
               </button>
             </form>
+            {(mode === 'forgot' || mode === 'reset') && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (mode === 'reset') window.history.replaceState({}, '', window.location.pathname);
+                  setMode('login');
+                  setError(null);
+                }}
+                className="mt-4 mx-auto flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+              >
+                <ArrowLeft className="w-4 h-4" /> Volver a iniciar sesión
+              </button>
+            )}
             {invite && mode === 'login' && (
               <p className="text-xs text-slate-500 mt-4 text-center">
                 ¿Ya tienes cuenta? Inicia sesión y acepta la invitación desde el aviso inferior.

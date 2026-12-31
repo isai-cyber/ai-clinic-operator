@@ -27,6 +27,12 @@
   ::selection {
     background: #dcd3f5;
   }
+  /* El texto con degradado (bg-clip-text + text-transparent) desaparece al
+   * seleccionarlo: el navegador pinta el fondo de selección pero no los glifos.
+   * Se fuerza un color visible mientras está seleccionado. */
+  .bg-clip-text::selection {
+    color: #111113;
+  }
   * {
     scrollbar-width: thin;
     scrollbar-color: rgba(120, 110, 150, .25) transparent;
@@ -101,5 +107,19 @@
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
+  }
+  /* Transcripción por voz: barras que "hablan" y botón que late mientras escucha. */
+  .voice-bar { animation: voice-bar .9s cubic-bezier(0.22,1,0.36,1) infinite alternate; }
+  @keyframes voice-bar {
+    from { transform: scaleY(.35); }
+    to { transform: scaleY(1.15); }
+  }
+  .voice-pulse { animation: voice-pulse 1.4s cubic-bezier(0.22,1,0.36,1) infinite; }
+  @keyframes voice-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); }
+    100% { box-shadow: 0 0 0 14px rgba(239,68,68,0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .voice-bar, .voice-pulse { animation: none; }
   }
 }

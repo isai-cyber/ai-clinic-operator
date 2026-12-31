@@ -5,9 +5,11 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         ink: { DEFAULT: '#111113', soft: '#2a2a2e' },
+        brand: { DEFAULT: '#1f5eff', hover: '#164be0', soft: '#e6edff', mist: '#eef2f8' },
         accent: { DEFAULT: '#3b82f6', soft: '#e8f0ff' },
         apricot: { DEFAULT: '#ff9f5a', soft: '#ffe9d9' },
       },

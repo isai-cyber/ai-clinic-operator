@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { pool } from '../../db/pool.js';
+import { PLAN_PRICES } from '../../lib/tenancy.js';
 import type { AdminModule } from '../types.js';
 
 const router = Router();
 
 /** Precio mensual equivalente por plan (USD) para estimar el MRR. */
-const MRR_BY_PLAN: Record<string, number> = { monthly: 10, yearly: 87 / 12 };
+const MRR_BY_PLAN: Record<string, number> = { monthly: PLAN_PRICES.monthly, yearly: PLAN_PRICES.yearly / 12 };
 
 router.get('/', async (_req, res) => {
   try {

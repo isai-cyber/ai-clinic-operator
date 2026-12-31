@@ -118,7 +118,7 @@ Variables principales de `server/.env`:
 | `SUPERADMIN_EMAILS` | Correos promovidos a súper administrador |
 | `ADMIN_MODULES` | Módulos del panel de súper admin (vacío = todos) |
 | `PLAN_SEATS_FREE/MONTHLY/YEARLY` | Usuarios incluidos por plan (1/5/10) |
-| `STRIPE_SECRET_KEY` | Opcional, cobro con Stripe Checkout |
+| `WHOP_*` | Opcional, cobro con Whop en USD (las escribe `whop-setup`) |
 
 ### Migrar una instalación existente
 
@@ -130,7 +130,7 @@ Interfaz "glass": fondo pastel (lavanda, menta, rosa), tarjetas de vidrio esmeri
 
 ## Datos y cumplimiento
 
-Los datos de pacientes viven en tu PostgreSQL. Salen de tu infraestructura sólo: (a) a Stripe si activas cobros y (b) a DeepSeek, que recibe el contenido de la conversación y los resultados de las herramientas que el agente consulte. Evalúa si eso es compatible con tu normativa antes de usar datos reales, y configura respaldos, cifrado y control de acceso.
+Los datos de pacientes viven en tu PostgreSQL. Salen de tu infraestructura sólo: (a) a Whop si activas cobros y (b) a DeepSeek, que recibe el contenido de la conversación y los resultados de las herramientas que el agente consulte. Evalúa si eso es compatible con tu normativa antes de usar datos reales, y configura respaldos, cifrado y control de acceso.
 
 ## Stack
 
@@ -141,7 +141,7 @@ Los datos de pacientes viven en tu PostgreSQL. Salen de tu infraestructura sólo
 | IA | LangGraph (`@langchain/langgraph`), DeepSeek (`@langchain/deepseek`) |
 | Base de datos | PostgreSQL 15 |
 | Auth | JWT + bcrypt |
-| Pagos | Stripe Checkout |
+| Pagos | Whop |
 
 ## Licencia
 

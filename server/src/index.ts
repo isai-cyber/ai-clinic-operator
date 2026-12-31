@@ -17,7 +17,13 @@ import { alertsRouter, medicalRecordsRouter, notesRouter, prescriptionsRouter } 
 const app = express();
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  // El webhook de Whop firma el cuerpo sin procesar.
+  verify: (req, _res, buf) => {
+    (req as typeof req & { rawBody?: Buffer }).rawBody = buf;
+  },
+}));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 

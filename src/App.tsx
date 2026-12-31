@@ -34,6 +34,7 @@ import { Settings } from './components/Settings';
 import { Team } from './components/Team';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { AuthPage } from './components/AuthPage';
+import { EmailVerification } from './components/EmailVerification';
 import { PricingPage } from './components/PricingPage';
 import { useAuth, AuthProvider, ROLE_LABELS, type ModuleId } from './contexts/AuthContext';
 
@@ -156,6 +157,12 @@ function AppContent() {
   const [newClinicName, setNewClinicName] = useState('');
   const [pendingInvite, setPendingInvite] = useState<string | null>(() => new URLSearchParams(window.location.search).get('invite'));
   const [inviteError, setInviteError] = useState<string | null>(null);
+  // Sin sesión, cualquier ruta muestra el acceso; al iniciar sesión se limpia "/entrar" de la URL.
+  useEffect(() => {
+    if (user && window.location.pathname.startsWith('/entrar')) {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [user]);
 
   const menuItems = MENU.filter(
     (item) => (!item.feature || hasFeature(item.feature)) && !(item.hideForAssistant && role === 'assistant')
@@ -295,7 +302,9 @@ function AppContent() {
     );
   }
 
-  if (!user) return <AuthPage />;
+  if (!user) {
+    return <AuthPage key={window.location.search} />;
+  }
 
   // Invitación pendiente para un usuario que ya tiene sesión.
   const inviteBanner = pendingInvite && (
@@ -708,6 +717,7 @@ function App() {
   return (
     <AuthProvider>
       <AppContent />
+      <EmailVerification />
     </AuthProvider>
   );
 }

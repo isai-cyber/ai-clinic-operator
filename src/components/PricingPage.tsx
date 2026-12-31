@@ -4,13 +4,15 @@ import { api } from '../lib/api';
 import { Check, Star, Crown, Sparkles, ArrowLeft, CreditCard, Shield, Users } from 'lucide-react';
 
 export function PricingPage({ onBack }: { onBack?: () => void }) {
-  const { subscription, user, needsSubscription, organization } = useAuth();
+  const { subscription, user, needsSubscription, organization, canManage, refreshProfile } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const sessionId = params.get('session_id');
+    // Whop regresa con ?whop=<compra>&plan=... en la redirect_url.
+    const sessionId = params.get('whop');
     const plan = params.get('plan');
 
     if (sessionId && plan) {
@@ -22,7 +24,7 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
     setVerifying(true);
     try {
       const data = await api.post('/api/checkout/verify-session', { sessionId, plan });
-      const amount = data?.amount || (plan === 'monthly' ? 25 : 197);
+      const amount = data?.amount || (plan === 'monthly' ? 15 : 180);
       const conversionId = data?.conversionId || data?.orderID || sessionId;
       (window as any).goaffpro_order = {
         number: conversionId,
@@ -57,11 +59,28 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
     setLoading(null);
   }
 
+  async function handleCancel() {
+    if (!confirm('¿Cancelar la suscripción? No se te volverá a cobrar y tu clínica conserva el plan hasta el final del periodo ya pagado.')) return;
+    setCanceling(true);
+    try {
+      await api.post('/api/checkout/cancel');
+      await refreshProfile();
+    } catch (err) {
+      alert('No se pudo cancelar: ' + (err as Error).message);
+      console.error(err);
+    }
+    setCanceling(false);
+  }
+
+  const paidUntil = subscription?.current_period_end
+    ? new Date(subscription.current_period_end).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
+
   const plans = [
     {
       name: 'Mensual',
       icon: Star,
-      price: '$10',
+      price: '$15',
       period: '/mes',
       seats: 5,
       features: ['Hasta 5 usuarios (doctores y asistentes)', 'Pacientes y citas ilimitados', 'Historias clínicas y recetas', 'Asistente IA por profesional', 'Analíticas de la clínica'],
@@ -72,11 +91,11 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
     {
       name: 'Anual',
       icon: Crown,
-      price: '$87',
+      price: '$180',
       period: '/año',
       seats: 10,
-      badge: 'Ahorra $33',
-      features: ['Hasta 10 usuarios', 'Todo lo del plan Mensual', '2 meses gratis', 'Soporte prioritario'],
+      badge: 'Renovación anual',
+      features: ['Hasta 10 usuarios', 'Todo lo del plan Mensual', 'Un solo cobro al año', 'Soporte prioritario'],
       plan: 'yearly' as const,
       current: subscription?.plan === 'yearly' && !needsSubscription,
     },
@@ -113,7 +132,7 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
           <h1 className="text-4xl font-semibold text-slate-900">
             {needsSubscription && subscription?.plan !== 'free' ? 'Tu suscripción expiró' : 'Elige el plan de tu clínica'}
           </h1>
-          <p className="muted mt-2">Un solo pago por clínica: todos los miembros comparten el plan.</p>
+          <p className="muted mt-2">Precios en dólares (USD). Es una suscripción por clínica que se renueva automáticamente; todos los miembros comparten el plan.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto mb-8">
@@ -160,7 +179,7 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
                     ) : (
                       <>
                         <CreditCard className="w-4 h-4" />
-                        Pagar con Stripe
+                        Pagar con Whop
                       </>
                     )}
                   </button>
@@ -170,10 +189,28 @@ export function PricingPage({ onBack }: { onBack?: () => void }) {
           })}
         </div>
 
+        {canManage && (subscription?.can_cancel || (subscription?.cancel_at_period_end && !needsSubscription)) && (
+          <div className="card p-6 max-w-3xl mx-auto mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg text-slate-900">Tu suscripción</h3>
+              <p className="muted mt-1">
+                {subscription.cancel_at_period_end
+                  ? `Cancelada: no se te volverá a cobrar${paidUntil ? ` y conservas el plan hasta el ${paidUntil}` : ''}.`
+                  : `Plan ${subscription.plan === 'yearly' ? 'anual' : 'mensual'}. Se renueva automáticamente hasta que la canceles.`}
+              </p>
+            </div>
+            {subscription.can_cancel && (
+              <button onClick={handleCancel} disabled={canceling} className="btn-soft shrink-0">
+                {canceling ? 'Cancelando…' : 'Cancelar suscripción'}
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-center gap-6 muted">
           <span className="flex items-center gap-2">
             <Shield className="w-4 h-4" />
-            Pago seguro con Stripe
+            Pago seguro con Whop
           </span>
           <span className="flex items-center gap-2">
             <CreditCard className="w-4 h-4" />

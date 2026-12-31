@@ -11,6 +11,9 @@ export const PLAN_SEATS: Record<string, number> = {
   yearly: Number(process.env.PLAN_SEATS_YEARLY) || 10,
 };
 
+/** Precio de cada plan en dólares (USD). Debe coincidir con el plan de Whop. */
+export const PLAN_PRICES = { monthly: 15, yearly: 180 };
+
 export async function createOrganization(db: Queryable, ownerId: string, name: string) {
   const org = await db.query('INSERT INTO organizations (name, owner_id) VALUES ($1, $2) RETURNING *', [
     name,
@@ -33,6 +36,8 @@ export async function getOrgSubscription(orgId: string) {
       current_period_start: null,
       current_period_end: null,
       seats: PLAN_SEATS.free,
+      cancel_at_period_end: false,
+      can_cancel: false,
     };
   }
   return {
@@ -41,6 +46,9 @@ export async function getOrgSubscription(orgId: string) {
     current_period_start: sub.current_period_start,
     current_period_end: sub.current_period_end,
     seats: PLAN_SEATS[sub.plan] ?? sub.seats ?? 1,
+    cancel_at_period_end: Boolean(sub.cancel_at_period_end),
+    // Un plan asignado a mano por el súper admin no tiene membresía de Whop que cancelar.
+    can_cancel: sub.status === 'active' && !sub.cancel_at_period_end && String(sub.stripe_subscription_id || '').startsWith('mem_'),
   };
 }
 
